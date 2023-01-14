@@ -124,5 +124,6 @@ class MigrateDetailedPodcastData implements ShouldQueue
             'user' => $this->user,
         ]);
         Log::error($exception);
+        $this->delete();
     }
 }
