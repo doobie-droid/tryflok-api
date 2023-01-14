@@ -8,6 +8,7 @@ use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Middleware;
 use App\Services\API;
 use Illuminate\Support\Facades\Log;
+use Verdant\XML2Array;
 
 class PodcastApi extends API
 {
@@ -30,15 +31,10 @@ class PodcastApi extends API
     {
         try {
             $response = $this->getClient()->GET($rssLink);
-            $stringResponse = $response->getBody()->getContents();
-            $objectResponse = simplexml_load_string($stringResponse);
-            if ($type == 'xml') {
-                return $objectResponse;
-            }
-            $array = $this->xmlObjToArr($objectResponse);
-            if ($array["name"] == 'rss') {
-                return $array["children"]["channel"][0]["children"];
-            }
+            $xmlResponse = $response->getBody()->getContents();
+            $array = XML2Array::createArray($xmlResponse);
+            return $array;
+            
         } catch (ClientException $exception) {
             return response()->json([
                 'status' => false,

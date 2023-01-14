@@ -64,61 +64,35 @@ class MigratePodcastCollection implements ShouldQueue
             $this->sendMail();
             return;
         }
-        // $podcast_collection = Collection::create([
-        //     'title' => $response["title"][0]["text"],
-        //     'description' => $response["description"][0]["text"],
-        //     'user_id' => $user->id,
-        //     'type' => 'channel',
-        //     'is_available' => 1,
-        //     'approved_by_admin' => 1,
-        //     'show_only_in_collections' => 1,
-        // ]);
-        // $podcast_collection_cover_asset = Asset::create([
-        //     'url' => $response["image"][0]["children"]["url"][0]["text"],
-        //     'storage_provider' => 'public-s3',
-        //     'storage_provider_id' => 'public-s3',
-        //     'asset_type' => 'image',
-        //     'mime_type' => 'image/jpeg',
-        //     'processing_complete' => 1,
-        // ]);
+        $podcastArray = $response["rss"]["channel"]["item"];
 
-        // $podcast_collection->cover()->attach($podcast_collection_cover_asset->id, [
-        //     'id' => Str::uuid(),
-        //     'purpose' => 'cover',
-        // ]);
+        if (isset($response["rss"]["channel"]["image"])) {
+            $url = $response["rss"]["channel"]["image"]["url"];
+        } else if (isset($response["rss"]["channel"]["itunes:image"])) {
+            $url = $response["rss"]["channel"]["itunes:image"]["@attributes"]["href"];
+        } else {
+            $url = null;
+        };
+        $podcast_collection_cover_asset = Asset::create([
+            'url' => $url,
+            'storage_provider' => 'public-s3',
+            'storage_provider_id' => 'public-s3',
+            'asset_type' => 'image',
+            'mime_type' => 'image/jpeg',
+            'processing_complete' => 1,
+        ]);
 
-        // $podcast_rssLink = PodcastModel::create([
-        //     'digiverse_id' => $digiverse->id,
-        //     'podcast_id' => $podcast_collection->id,
-        //     'rss_link' => $this->rssLink,
-        // ]);
-
-        // foreach ($response["item"] as $podcast) {
-        //     Log::info(
-        //     [
-        //         'description' => $podcast["children"]["description"][0]["text"],
-        //         'title' => $podcast["children"]["title"][0]["text"],
-        //         'published_date' => $podcast["children"]["pubdate"][0]["text"],
-        //         'audio_link' => (isset($podcast["children"]["enclosure"]) ? $podcast["children"]["enclosure"][0]["attributes"]["url"] : null),
-        //         // 'cover_picture_id' => $podcast_collection_cover_asset->id,
-        //     ]);
-            
-            // MigratePodcastAudioJob::dispatch([
-            //     'user' => $this->user,
-            //     'podcast_collection' => $podcast_collection,
-            //     'description' => $podcast["children"]["description"][0]["text"],
-            //     'title' => $podcast["children"]["title"][0]["text"],
-            //     'published_date' => $podcast["children"]["pubdate"][0]["text"],
-            //     'audio_link' => (isset($podcast["children"]["enclosure"]) ? $podcast["children"]["enclosure"][0]["attributes"]["url"] : null),
-            //     'cover_picture_id' => $podcast_collection_cover_asset->id,
-            // ]);
-        // }
-
-
-
-        // $digiverse->childCollections()->attach($podcast_collection->id, [
-        //     'id' => Str::uuid(),
-        // ]);
+        foreach ($podcastArray as $podcastitem) {
+            MigratePodcastAudioJob::dispatch([
+                'user' => $this->user,
+                'digiverse' => $digiverse,
+                'description' => (isset($podcastitem["description"]["@cdata"]) ? $podcastitem["description"]["@cdata"] : $podcastitem["description"]),
+                'title' => (isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem["title"]),
+                'published_date' => $podcastitem["pubDate"],
+                'audio_link' => (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : null),
+                'cover_picture_id' => $podcast_collection_cover_asset->id,
+            ]);
+        }
     }
 
     public function failed(\Throwable $exception)

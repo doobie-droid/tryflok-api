@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cd71c18757f93103485574eba6b31d1f",
+    "content-hash": "641338c30e1b8b71e90f63e43c78caa6",
     "packages": [
         {
             "name": "alchemy/binary-driver",
@@ -9278,6 +9278,43 @@
             "time": "2020-11-27T12:32:42+00:00"
         },
         {
+            "name": "verdant/xml2array",
+            "version": "dev-master",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/rentpost/xml2array.git",
+                "reference": "8afd54fbb08c02c32884b5da41ac75d42a14f048"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/rentpost/xml2array/zipball/8afd54fbb08c02c32884b5da41ac75d42a14f048",
+                "reference": "8afd54fbb08c02c32884b5da41ac75d42a14f048",
+                "shasum": ""
+            },
+            "require": {
+                "lib-libxml": "*",
+                "lib-pcre": "*",
+                "php": ">=5.3.2"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-0": {
+                    "Verdant\\": ""
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Convert from XML to array, array to XML, based on libs from lalit.org",
+            "support": {
+                "source": "https://github.com/rentpost/xml2array/tree/master"
+            },
+            "abandoned": true,
+            "time": "2015-04-23T03:08:15+00:00"
+        },
+        {
             "name": "vlucas/phpdotenv",
             "version": "v5.4.1",
             "source": {
@@ -13009,5 +13046,5 @@
         "php": "^7.3|^8.0"
     },
     "platform-dev": [],
-    "plugin-api-version": "2.0.0"
+    "plugin-api-version": "2.3.0"
 }

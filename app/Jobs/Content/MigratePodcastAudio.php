@@ -23,14 +23,14 @@ class MigratePodcastAudio implements ShouldQueue
     public $published_date;
     public $title;
     public $audio_link;
-    public $podcast_collection;
+    public $digiverse;
     public $description;
     public $cover_picture_id;
 
     public function __construct($data)
     {
         $this->published_date = $data['published_date'];
-        $this->podcast_collection = $data['podcast_collection'];
+        $this->digiverse = $data['digiverse'];
         $this->user = $data['user'];
         $this->audio_link = $data['audio_link'];
         $this->title = $data['title'];
@@ -40,7 +40,14 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function handle()
     {
-
+        // Log::info("we got here");
+        // Log::info($this->published_date);
+        // Log::info($this->digiverse);
+        // Log::info($this->user);
+        // Log::info($this->audio_link);
+        // Log::info($this->title);
+        // Log::info($this->description);
+        // Log::info($this->cover_picture_id);
         $content = Content::create([
             'title' => $this->title,
             'description' => $this->description,
@@ -77,7 +84,7 @@ class MigratePodcastAudio implements ShouldQueue
             'interval_amount' => 1,
         ]);  
 
-        $this->podcast_collection->contents()->attach($content->id, [
+        $this->digiverse->contents()->attach($content->id, [
             'id' => Str::uuid(),
         ]);
         $content->benefactors()->create([
