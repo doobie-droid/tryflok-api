@@ -1875,6 +1875,7 @@ class ContentController extends Controller
             $headers = $response->getHeaders();
             foreach ($headers as $name => $value) {
                 if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
+                    Log::info("Yasssssssssssssssssssss");
                     
                     MigratePodcastJob::dispatch([
                         'rssLink' => $request->rssLink,

@@ -54,6 +54,7 @@ class MigratePodcastCollection implements ShouldQueue
     public function handle()
     {
         //
+        Log::info('tha job is definitely getting called');
         $rssLink = $this->rssLink;
         $digiverse = $this->digiverse;
         $user = $this->user;

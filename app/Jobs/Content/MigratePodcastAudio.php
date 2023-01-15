@@ -40,14 +40,7 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function handle()
     {
-        // Log::info("we got here");
-        // Log::info($this->published_date);
-        // Log::info($this->digiverse);
-        // Log::info($this->user);
-        // Log::info($this->audio_link);
-        // Log::info($this->title);
-        // Log::info($this->description);
-        // Log::info($this->cover_picture_id);
+        
         $content = Content::create([
             'title' => $this->title,
             'description' => $this->description,
