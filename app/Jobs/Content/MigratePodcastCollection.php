@@ -60,7 +60,7 @@ class MigratePodcastCollection implements ShouldQueue
             return;
         }
         $podcastArray = $response["rss"]["channel"]["item"];
-
+        $storage_provider = isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"]: 'not_stated' ;
         if (isset($response["rss"]["channel"]["image"])) {
             $url = $response["rss"]["channel"]["image"]["url"];
         } else if (isset($response["rss"]["channel"]["itunes:image"])) {
@@ -70,8 +70,8 @@ class MigratePodcastCollection implements ShouldQueue
         };
         $podcast_collection_cover_asset = Asset::create([
             'url' => $url,
-            'storage_provider' => 'public-s3',
-            'storage_provider_id' => 'public-s3',
+            'storage_provider' => $storage_provider,
+            'storage_provider_id' => (isset($response["rss"]["channel"]["item"][0]["guid"]["@cdata"]) ? $response["rss"]["channel"]["item"][0]["guid"]["@cdata"] : $response["rss"]["channel"]["item"][0]["guid"]["@value"]),
             'asset_type' => 'image',
             'mime_type' => 'image/jpeg',
             'processing_complete' => 1,
@@ -85,6 +85,8 @@ class MigratePodcastCollection implements ShouldQueue
                 'title' => (isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem["title"]),
                 'audio_link' => (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : null),
                 'cover_picture_id' => $podcast_collection_cover_asset->id,
+                'storage_provider'=>$storage_provider,
+                'storage_provider_id'=>(isset($podcastitem["guid"]["@cdata"]) ? $podcastitem["guid"]["@cdata"]: $podcastitem["guid"]["@value"])
             ]);
         }
         

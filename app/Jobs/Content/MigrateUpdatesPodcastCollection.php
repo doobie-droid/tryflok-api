@@ -11,13 +11,13 @@ use Illuminate\Queue\SerializesModels;
 use App\Models\Collection;
 use Illuminate\Support\Facades\Log;
 use App\Services\Podcast\PodcastApi;
-
+use App\Traits\SendMail;
 use App\Jobs\Content\MigratePodcastAudio as MigratePodcastAudioJob;
 
 class MigrateUpdatesPodcastCollection implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
+    use SendMail;
     /**
      * Create a new job instance.
      *
@@ -25,6 +25,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
      */
     
     public $podcast;
+    public $podcastError;
 
     public function __construct($data)
     {
@@ -70,6 +71,8 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
                         'title' => (isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem["title"]),
                         'audio_link' => (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : null),
                         'cover_picture_id' => $cover_asset_id,
+                        'storage_provider' => (isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"]: 'not_stated' ),
+                        'storage_provider_id' => (isset($podcastitem["guid"]["@cdata"]) ? $podcastitem["guid"]["@cdata"] : $podcastitem["guid"]["@value"])
                     ]);
                 }else{
                     $this->podcast->number_of_episodes = count($podcastArray);
@@ -87,5 +90,13 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
         
         
 
+    }
+
+    public function failed(\Throwable $exception)
+
+    {
+        $this->podcastError = "Your podcast collection could not be updated";
+        $this->sendMail();
+        Log::error($exception);
     }
 }

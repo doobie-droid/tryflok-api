@@ -25,6 +25,8 @@ class MigratePodcastAudio implements ShouldQueue
     public $digiverse;
     public $description;
     public $cover_picture_id;
+    public $storage_provider_id;
+    public $storage_provider;
 
     public function __construct($data)
     {
@@ -34,6 +36,8 @@ class MigratePodcastAudio implements ShouldQueue
         $this->title = $data['title'];
         $this->description = $data['description'];
         $this->cover_picture_id = $data['cover_picture_id'];
+        $this->storage_provider_id = $data['storage_provider_id'];
+        $this->storage_provider = $data['storage_provider'];
     }
 
     public function handle()
@@ -53,8 +57,8 @@ class MigratePodcastAudio implements ShouldQueue
 
         $audio_asset = Asset::create([
             'url' => $this->audio_link,
-            'storage_provider' => 'public-s3',
-            'storage_provider_id' => 'public-s3',
+            'storage_provider' => $this->storage_provider,
+            'storage_provider_id' => $this->storage_provider_id,
             'asset_type' => 'audio',
             'mime_type' => 'audio/mpeg',
             'processing_complete' => 1,
