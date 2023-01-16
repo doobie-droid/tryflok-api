@@ -20,7 +20,6 @@ class MigratePodcastAudio implements ShouldQueue
 
     public $user;
     public $podcastError;
-    public $published_date;
     public $title;
     public $audio_link;
     public $digiverse;
@@ -29,7 +28,6 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function __construct($data)
     {
-        $this->published_date = $data['published_date'];
         $this->digiverse = $data['digiverse'];
         $this->user = $data['user'];
         $this->audio_link = $data['audio_link'];
@@ -88,6 +86,7 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function failed(\Throwable $exception)
     {
+        $this->podcastError = "The podcast with title {$this->title} could not be added";
         $this->sendMail();
         Log::error($exception);
     }

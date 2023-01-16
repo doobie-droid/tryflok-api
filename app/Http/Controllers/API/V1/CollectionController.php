@@ -853,6 +853,7 @@ class CollectionController extends Controller
             }
 
             $collection->delete();
+            $collection->podcast()->delete();
             return $this->respondWithSuccess('Collection deleted successfully', [
                 'collection' => new CollectionResource($collection),
             ]);

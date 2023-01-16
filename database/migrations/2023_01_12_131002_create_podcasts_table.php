@@ -15,10 +15,11 @@ class CreatePodcastsTable extends Migration
     {
         Schema::create('podcasts', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('digiverse_id')->references('id')->on('collections');
-            $table->foreignUuid('podcast_id')->references('id')->on('collections');
+            $table->foreignUuid('digiverse_id')->references('id')->on('collections')->onDelete('cascade');
             $table->string('rss_link')->unique();
             $table->integer('number_of_episodes')->nullable();
+            $table->string("cover_asset_id")->references('id')->on('assets')->nullable();
+            $table->integer('most_recent_episode_date');
             $table->softDeletes();
             $table->timestamps();
         });

@@ -22,11 +22,12 @@ class Podcast extends Model
 
     public function digiverse()
     {
-        return $this->hasOne(Collection::class, 'digiverse_id');
+        return $this->belongsTo(Collection::class, 'digiverse_id');
     }
 
-    public function podcast()
+    public function coverAsset()
     {
-        return $this->hasOne(Collection::class, 'podcast_id');
+        return $this->belongsTo(Asset::class, 'cover_asset_id');
     }
+
 }

@@ -11,10 +11,8 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use App\Services\Podcast\PodcastApi;
-use App\Models\Content;
 use App\Models\Asset;
 use App\Models\Collection;
-use Illuminate\Support\Str;
 use App\Jobs\Content\MigratePodcastAudio as MigratePodcastAudioJob;
 use App\Models\Podcast as PodcastModel;
 use App\Traits\SendMail;
@@ -54,12 +52,8 @@ class MigratePodcastCollection implements ShouldQueue
     public function handle()
     {
         //
-        Log::info('tha job is definitely getting called');
-        $rssLink = $this->rssLink;
-        $digiverse = $this->digiverse;
-        $user = $this->user;
         $podcast = new PodcastApi;
-        $response = $podcast->fetchPodcastData($rssLink);
+        $response = $podcast->fetchPodcastData($this->rssLink);
         if (!$response) {
             $this->podcastError = "You have entered an invalid Rss Link";
             $this->sendMail();
@@ -82,18 +76,26 @@ class MigratePodcastCollection implements ShouldQueue
             'mime_type' => 'image/jpeg',
             'processing_complete' => 1,
         ]);
-
+        
         foreach ($podcastArray as $podcastitem) {
             MigratePodcastAudioJob::dispatch([
                 'user' => $this->user,
-                'digiverse' => $digiverse,
+                'digiverse' => $this->digiverse,
                 'description' => (isset($podcastitem["description"]["@cdata"]) ? $podcastitem["description"]["@cdata"] : $podcastitem["description"]),
                 'title' => (isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem["title"]),
-                'published_date' => $podcastitem["pubDate"],
                 'audio_link' => (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : null),
                 'cover_picture_id' => $podcast_collection_cover_asset->id,
             ]);
         }
+        
+        PodcastModel::create([
+            'digiverse_id' => $this->digiverse->id,
+            'rss_link' => $this->rssLink,
+            'number_of_episodes' => count($podcastArray),
+            'cover_asset_id'=> $podcast_collection_cover_asset->id,
+            'most_recent_episode_date' => strtotime($response["rss"]["channel"]["item"][0]["pubDate"])
+        ]);
+       
     }
 
     public function failed(\Throwable $exception)

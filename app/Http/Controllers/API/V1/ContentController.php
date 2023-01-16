@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Rules\YoutubeUrl;
+use App\Models\Podcast as PodcastModel;
 
 class ContentController extends Controller
 {
@@ -1860,6 +1861,7 @@ class ContentController extends Controller
                 'rssLink' => ['required'],
                 'digiverse_id' => ['required', 'exists:collections,id'],
             ]);
+
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
@@ -1870,12 +1872,25 @@ class ContentController extends Controller
             if ($digiverse->user_id !== $user->id) {
                 return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
             }
+
+            $digiverse_full = PodcastModel::where('digiverse_id', '=', $request->digiverse_id)->first();
+            if($digiverse_full){
+                return $this->respondBadRequest("This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.");
+            }
+            
+            $podcast_exists = PodcastModel::where('rss_link', '=', $request->rssLink)->first();
+            if ($podcast_exists) {
+                return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a user with name {$podcast_exists->digiverse->owner->name}");
+            }
+
+            
+
             $client = new GuzzleClient;
             $response = $client->get($request->rssLink);
             $headers = $response->getHeaders();
+            
             foreach ($headers as $name => $value) {
                 if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
-                    Log::info("Yasssssssssssssssssssss");
                     
                     MigratePodcastJob::dispatch([
                         'rssLink' => $request->rssLink,
@@ -1887,11 +1902,8 @@ class ContentController extends Controller
             }
             return $this->respondBadRequest('Invalid Rss Link');
         } catch (\Exception $exception) {
-            if ($exception->getResponse()->getStatusCode() == 404) {
-                return $this->respondInternalError('You entered an invalid Rss Link');
-            } else {
-                return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-            }
+                return $this->respondInternalError('Oops, an error occurred. Please try again later');
+            
         }
     }
 
