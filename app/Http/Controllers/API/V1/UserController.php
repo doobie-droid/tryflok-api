@@ -1319,7 +1319,7 @@ class UserController extends Controller
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
 
-            Excel::import(new ExternalCommunitiesImport, $request->file);
+            Excel::import(new ExternalCommunitiesImport($request->user()->id), $request->file);
 
             return $this->respondWithSuccess('Community imported successfully');
         } catch (\Exception $exception) {
