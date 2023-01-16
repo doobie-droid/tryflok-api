@@ -31,10 +31,16 @@ ShouldQueue
     *
     * @return \Illuminate\Database\Eloquent\Model|null
     */
+
+    public function __construct($user_id)
+    {
+        $this->user_id = $user_id;
+    }
+
     public function model(array $row)
     {
         return new ExternalCommunity([
-            "user_id" => $row['user_id'],
+            "user_id" => $this->user_id,
             "email" => $row['email'],
             "name" => $row['name'],
         ]);
@@ -43,11 +49,6 @@ ShouldQueue
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'string', 'exists:users,id'],
-
-             // Above is alias for as it always validates in batches
-             '*.user_id' => ['required', 'string', 'exists:users,id'],
-
              'email' => ['required', 'string', 'email', 'max:255'],
 
              // Above is alias for as it always validates in batches

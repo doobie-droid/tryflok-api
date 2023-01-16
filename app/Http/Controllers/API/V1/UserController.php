@@ -1319,7 +1319,7 @@ class UserController extends Controller
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
 
-            Excel::import(new ExternalCommunitiesImport, $request->file);
+            Excel::import(new ExternalCommunitiesImport($request->user()->id), $request->file);
 
             return $this->respondWithSuccess('Community imported successfully');
         } catch (\Exception $exception) {
@@ -1386,7 +1386,11 @@ class UserController extends Controller
     public function listExternalCommunity(Request $request) 
     {
         try {
-            $externalCommunity = $request->user()->externalCommunities()->get();
+            $page = $request->query('page', 1);
+            $limit = $request->query('limit', 10);
+            
+            $externalCommunity = $request->user()->externalCommunities()
+            ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('community retrieved successfully', [
                 'externalCommunity' => $externalCommunity,
