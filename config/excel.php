@@ -294,7 +294,7 @@ return [
         | storing reading or downloading. Here you can customize that path.
         |
         */
-        'local_path'          => public_path('imported'),
+        'local_path'          => public_path(''),
 
         /*
         |--------------------------------------------------------------------------
