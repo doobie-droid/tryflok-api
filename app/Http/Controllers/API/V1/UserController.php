@@ -1312,7 +1312,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'file' => ['required', 'max:102400', 'mimetypes:text/csv,text/plain,application/csv,text/comma-separated-values,text/anytext,application/octet-stream,application/txt'], // 100MB,
+                'file' => ['required', 'max:102400',], // 100MB,
             ]);
 
             if ($validator->fails()) {
