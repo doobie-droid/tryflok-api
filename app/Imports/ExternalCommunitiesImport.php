@@ -71,11 +71,11 @@ ShouldQueue
      */
     public function onFailure(Failure ...$failures)
     {
-        Log::error($failures);
+        Log::INFO($failures);
     }
 
     public function onError(\Throwable $e)
     {
-        Log::error($e);
+        Log::INFO($e);
     }
 }
