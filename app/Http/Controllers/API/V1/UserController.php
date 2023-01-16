@@ -1386,7 +1386,11 @@ class UserController extends Controller
     public function listExternalCommunity(Request $request) 
     {
         try {
-            $externalCommunity = $request->user()->externalCommunities()->get();
+            $page = $request->query('page', 1);
+            $limit = $request->query('limit', 10);
+            
+            $externalCommunity = $request->user()->externalCommunities()
+            ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('community retrieved successfully', [
                 'externalCommunity' => $externalCommunity,

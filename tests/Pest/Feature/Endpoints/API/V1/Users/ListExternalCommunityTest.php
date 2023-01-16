@@ -7,7 +7,7 @@ test('list external community works', function()
     $user = Models\User::factory()->create();
     $this->be($user);
     $externalCommunity = Models\ExternalCommunity::factory()
-    ->count(10)
+    ->count(50)
     ->create([
         'user_id' => $user->id,
     ]);
