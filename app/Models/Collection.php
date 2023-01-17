@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+
 class Collection extends Model
 {
     use HasFactory;
@@ -32,6 +33,8 @@ class Collection extends Model
 
     protected $guard_name = 'api';
 
+
+
     public function owner()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -47,6 +50,10 @@ class Collection extends Model
         return $this->morphMany(Payment::class, 'paymentable');
     }
 
+    public function podcast()
+    {
+        return $this->hasOne(Podcast::class, 'digiverse_id');
+    }
     public function subscriptions()
     {
         return $this->morphMany(Subscription::class, 'subscriptionable');
@@ -157,7 +164,7 @@ class Collection extends Model
             }
         }
         $child_collections = $this->childCollections();
-        if ( $child_collections->count() > 0) {
+        if ($child_collections->count() > 0) {
             $content_types_available[] = 'collection';
         }
         return $content_types_available;
@@ -170,36 +177,39 @@ class Collection extends Model
                 $query->where('status', 'active');
             },
         ])
-        ->withCount([
-            'ratings' => function ($query) {
-                $query->where('rating', '>', 0);
-            },
-        ])->withAvg([
-            'ratings' => function ($query) {
-                $query->where('rating', '>', 0);
-            },
-        ], 'rating')
-        ->with('cover')
-        ->with('trailerVideo')
-        ->with([
-            'owner' => function ($query) {
-                $query->with('profile_picture')
-                ->withCount('followers', 'following');
-            },
-        ])
-        ->with('tags')
-        ->with('prices')
-        ->with([
-            'userables' => function ($query) use ($user_id) {
-                $query->with('subscription')->where('user_id', $user_id)->where('status', 'available');
-            },
-        ])
-        ->withCount([
-            'revenues' => function ($query) {
-                $query->where('revenue_from', 'sale');
-            },
-        ])
-        ->with('parentCollections')
-        ->withCount('collections');
+            ->withCount([
+                'ratings' => function ($query) {
+                    $query->where('rating', '>', 0);
+                },
+            ])->withAvg([
+                'ratings' => function ($query) {
+                    $query->where('rating', '>', 0);
+                },
+            ], 'rating')
+            ->with('cover')
+            ->with('trailerVideo')
+            ->with([
+                'owner' => function ($query) {
+                    $query->with('profile_picture')
+                        ->withCount('followers', 'following');
+                },
+            ])
+            ->with('tags')
+            ->with('prices')
+            ->with([
+                'userables' => function ($query) use ($user_id) {
+                    $query->with('subscription')->where('user_id', $user_id)->where('status', 'available');
+                },
+            ])
+            ->withCount([
+                'revenues' => function ($query) {
+                    $query->where('revenue_from', 'sale');
+                },
+            ])
+            ->with('parentCollections')
+            ->withCount('collections');
     }
+
+    
+   
 }

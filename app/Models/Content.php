@@ -23,7 +23,7 @@ class Content extends Model
         'id',
     ];
 
-     /**
+    /**
      * The attributes that should be cast to native types.
      *
      * @var array
@@ -165,7 +165,11 @@ class Content extends Model
 
     public function comments()
     {
+
+        return $this->hasMany(ContentComment::class, 'content_id');
+
         return $this->hasMany(ContentComment::class, 'content_id');                                                                 
+
     }
 
     public function collections()
@@ -236,7 +240,7 @@ class Content extends Model
         return $freePriceCount > 0 && $parentPaidPriceCount === 0 && $grandParentPaidPriceCount === 0;
     }
 
-    public function userHasPaid( string $user_id = '', string $access_token = '')
+    public function userHasPaid(string $user_id = '', string $access_token = '')
     {
         $userablesCount = $this->userables()->where('status', 'available')->where('user_id', $user_id)->count();
         $parentUserablesCount = $this->collections()->whereHas('userables', function (Builder $query) use ($user_id) {
@@ -262,65 +266,65 @@ class Content extends Model
     public function scopeEagerLoadBaseRelations($mainQuery, string $user_id = '')
     {
         return $mainQuery->withCount('subscribers')
-        ->withCount([
-            'revenues' => function ($query) {
-                $query->where('revenue_from', 'sale');
-            },
-        ])
-        ->withCount('likes')
-        ->withCount('views')
-        ->with('metas')
-        ->with('collections', 'collections.prices')
-        ->withCount([
-            'ratings' => function ($query) {
-                $query->where('rating', '>', 0);
-            },
-        ])->withAvg([
-            'ratings' => function ($query) {
-                $query->where('rating', '>', 0);
-            },
-        ], 'rating')
-        ->with('cover')
-        ->with([
-            'owner' => function ($query) {
-                $query->with('profile_picture')
-                ->withCount('followers', 'following');
-            },
-        ])
-        ->with('tags')
-        ->with('prices')
-        ->with([
-            'userables' => function ($query) use ($user_id) {
-                $query->with('subscription')->where('user_id', $user_id)->where('status', 'available');
-            },
-        ])
-        ->with([
-            'likes' => function ($query) use ($user_id) {
-                $query->where('user_id', $user_id); 
-            },
-        ])
-        ->with([
-            'polls', 
-            'polls.pollOptions' => function($query) use ($user_id){
-                $query->withCount('votes')
-                           ->with(['votes' => function ($sub_query) use ($user_id) {
-                                  $sub_query->where('voter_id', $user_id);
-                 }]);
-            },
-        ])
-        ->with(['comments', 'comments.comments'])
-        ->with([
-            'access_through_ancestors' => function ($query) use ($user_id) {
-                $query->whereHas('userables', function (Builder $query) use ($user_id) {
-                    $query->where('user_id', $user_id)->where('status', 'available');
-                })
-                ->orWhereHas('parentCollections', function (Builder $query) use ($user_id) {
+            ->withCount([
+                'revenues' => function ($query) {
+                    $query->where('revenue_from', 'sale');
+                },
+            ])
+            ->withCount('likes')
+            ->withCount('views')
+            ->with('metas')
+            ->with('collections', 'collections.prices')
+            ->withCount([
+                'ratings' => function ($query) {
+                    $query->where('rating', '>', 0);
+                },
+            ])->withAvg([
+                'ratings' => function ($query) {
+                    $query->where('rating', '>', 0);
+                },
+            ], 'rating')
+            ->with('cover')
+            ->with([
+                'owner' => function ($query) {
+                    $query->with('profile_picture')
+                        ->withCount('followers', 'following');
+                },
+            ])
+            ->with('tags')
+            ->with('prices')
+            ->with([
+                'userables' => function ($query) use ($user_id) {
+                    $query->with('subscription')->where('user_id', $user_id)->where('status', 'available');
+                },
+            ])
+            ->with([
+                'likes' => function ($query) use ($user_id) {
+                    $query->where('user_id', $user_id);
+                },
+            ])
+            ->with([
+                'polls',
+                'polls.pollOptions' => function ($query) use ($user_id) {
+                    $query->withCount('votes')
+                        ->with(['votes' => function ($sub_query) use ($user_id) {
+                            $sub_query->where('voter_id', $user_id);
+                        }]);
+                },
+            ])
+            ->with(['comments', 'comments.comments'])
+            ->with([
+                'access_through_ancestors' => function ($query) use ($user_id) {
                     $query->whereHas('userables', function (Builder $query) use ($user_id) {
                         $query->where('user_id', $user_id)->where('status', 'available');
-                    });
-                });
-            },
-        ]);
+                    })
+                        ->orWhereHas('parentCollections', function (Builder $query) use ($user_id) {
+                            $query->whereHas('userables', function (Builder $query) use ($user_id) {
+                                $query->where('user_id', $user_id)->where('status', 'available');
+                            });
+                        });
+                },
+            ]);
     }
 
     public function scopeEagerLoadSingleContentRelations($mainQuery, string $user_id = '')
@@ -330,26 +334,26 @@ class Content extends Model
                 $query->where('users.id', $user_id);
             },
         ])
-        ->with([
-            'polls', 
-            'polls.pollOptions' => function($query) use ($user_id){
-                $query->withCount('votes')
-                           ->with(['votes' => function ($sub_query) use ($user_id) {
-                                  $sub_query->where('voter_id', $user_id);
-                 }]);
-            },
-        ])
-        ->with(['comments', 'comments.comments'])
-        ->withSum('challengeContributions', 'amount')
-        ->withCount('generatedTips')
-        ->with([
-            'challengeContestants' => function ($query) {
-                $query->with('contestant', 'contestant.profile_picture');
-            },
-        ])->with([
-            'liveBroadcasters' => function ($query) {
-                $query->with('broadcaster', 'broadcaster.profile_picture');
-            },
-        ]);
+            ->with([
+                'polls',
+                'polls.pollOptions' => function ($query) use ($user_id) {
+                    $query->withCount('votes')
+                        ->with(['votes' => function ($sub_query) use ($user_id) {
+                            $sub_query->where('voter_id', $user_id);
+                        }]);
+                },
+            ])
+            ->with(['comments', 'comments.comments'])
+            ->withSum('challengeContributions', 'amount')
+            ->withCount('generatedTips')
+            ->with([
+                'challengeContestants' => function ($query) {
+                    $query->with('contestant', 'contestant.profile_picture');
+                },
+            ])->with([
+                'liveBroadcasters' => function ($query) {
+                    $query->with('broadcaster', 'broadcaster.profile_picture');
+                },
+            ]);
     }
 }

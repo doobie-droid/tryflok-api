@@ -31,7 +31,8 @@
         "spatie/laravel-permission": "^4.0",
         "stripe/stripe-php": "^7.83",
         "textalk/websocket": "^1.5",
-        "tymon/jwt-auth": "^1.0"
+        "tymon/jwt-auth": "^1.0",
+        "verdant/xml2array": "dev-master"
     },
     "require-dev": {
         "brianium/paratest": "^6.4",
