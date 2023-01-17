@@ -52,6 +52,7 @@ class MigratePodcastCollection implements ShouldQueue
     public function handle()
     {
         //
+        Log::info('Begin Migration of Podcast Collection');
         $podcast = new PodcastApi;
         $response = $podcast->fetchPodcastData($this->rssLink);
         if (!$response) {
@@ -97,6 +98,8 @@ class MigratePodcastCollection implements ShouldQueue
             'cover_asset_id'=> $podcast_collection_cover_asset->id,
             'most_recent_episode_date' => strtotime($response["rss"]["channel"]["item"][0]["pubDate"])
         ]);
+
+        Log::info('End Migration of Podcast Collection');
        
     }
 

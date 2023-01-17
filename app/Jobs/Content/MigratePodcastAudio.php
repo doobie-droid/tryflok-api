@@ -42,7 +42,7 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function handle()
     {
-        
+        Log::info('Begin Migration of Podcast Audio');
         $content = Content::create([
             'title' => $this->title,
             'description' => $this->description,
@@ -86,6 +86,8 @@ class MigratePodcastAudio implements ShouldQueue
             'user_id' => $this->user->id,
             'share' => 100,
         ]);
+
+        Log::info('End Migration of Podcast Audio');
     }
 
     public function failed(\Throwable $exception)
