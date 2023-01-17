@@ -43,6 +43,7 @@ use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 use App\Models\Configuration;
 use App\Imports\ExternalCommunitiesImport;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Resources\ExternalCommunityResource;
 
 class UserController extends Controller
 {
@@ -1389,11 +1390,11 @@ class UserController extends Controller
             $page = $request->query('page', 1);
             $limit = $request->query('limit', 10);
             
-            $externalCommunity = $request->user()->externalCommunities()
+            $externalCommunity = $request->user()->externalCommunities()->with('owner')
             ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('community retrieved successfully', [
-                'externalCommunity' => $externalCommunity,
+                'externalCommunity' => ExternalCommunityResource::collection($externalCommunity),
                 'current_page' => (int) $externalCommunity->currentPage(),
                 'items_per_page' => (int) $externalCommunity->perPage(),
                 'total' => (int) $externalCommunity->total(),
