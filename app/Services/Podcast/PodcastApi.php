@@ -2,45 +2,26 @@
 
 namespace App\Services\Podcast;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Cache;
-use GuzzleHttp\Exception\ClientException;
-use GuzzleHttp\Middleware;
-use App\Services\API;
+use App\Services\Podcast\Main;
+use App\Services\Podcast\Test;
 use Illuminate\Support\Facades\Log;
-use Verdant\XML2Array;
 
-class PodcastApi extends API
+class PodcastApi
 {
-    protected $base_url;
-    protected $secret;
-    
+    protected $driver;
 
     public function __construct()
     {
-        // 
-        $this->base_url = "";
-    }
-
-    public function baseUrl(): string
-    {
-        return '';
-    }
-
-    public function fetchPodcastData(string $rssLink)
-    {
-        try {
-            $response = $this->getClient()->GET($rssLink);
-            $xmlResponse = $response->getBody()->getContents();
-            $array = XML2Array::createArray($xmlResponse);
-            return $array;
+        if (config('app.env') == 'testing') {
+            $this->driver = new Test;
+        } else {
             
-        } catch (ClientException $exception) {
-            return response()->json([
-                'status' => false,
-                'status_code' => $exception->getCode(),
-                'message' => $exception->getMessage(),
-            ])->getData();
+            $this->driver = new Main;
         }
+    }
+
+    public function fetchPodcastData(string $rssLink): array
+    {
+        return $this->driver->fetchPodcastData($rssLink);
     }
 }
