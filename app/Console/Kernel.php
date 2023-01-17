@@ -26,6 +26,8 @@ class Kernel extends ConsoleKernel
         Commands\Users\MailAnonymousUsersForLiveEvents::class,
         Commands\Users\LinkAnonymousPurchasesToUsers::class,
         Commands\Users\MigrateNewPodcastAudio::class,
+        Commands\Users\TipUsersRecurrently::class,
+        Commands\Users\TipUsersRecurrentlyWithWallet::class,
         // Commands\Users\CreatorsMonthlyValidation::class,
         // Commands\Users\CreatorsYearlyValidation::class,
         // Commands\Users\CreatorsQuarterlyValidation::class,
@@ -52,6 +54,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('flok:mail-anonymous-users-for-live-events')->hourly();
         $schedule->command('flok:link-anonymous-purchases-to-users')->twiceDaily(0, 12);
         $schedule->command('flok:migrate-new-podcast-audio')->daily();
+        $schedule->command('flok:tip-users-recurrently')->hourly();
+        $schedule->command('flok:tip-users-recurrently-with-wallet')->hourly();
         // $schedule->command('flok:send-monthly-validation-emails')->lastDayOfMonth('15:00');
         // $schedule->command('flok:send-yearly-validation-emails')->yearlyOn(12, 31, '15:00');
         // $schedule->command('flok:send-quarterly-validation-emails')->cron('0 0 30 3,6,9,12 *');

@@ -165,7 +165,11 @@ class Content extends Model
 
     public function comments()
     {
+
         return $this->hasMany(ContentComment::class, 'content_id');
+
+        return $this->hasMany(ContentComment::class, 'content_id');                                                                 
+
     }
 
     public function collections()
