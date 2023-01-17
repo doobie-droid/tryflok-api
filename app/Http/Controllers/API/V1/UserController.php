@@ -1394,6 +1394,9 @@ class UserController extends Controller
 
             return $this->respondWithSuccess('community retrieved successfully', [
                 'externalCommunity' => $externalCommunity,
+                'current_page' => (int) $externalCommunity->currentPage(),
+                'items_per_page' => (int) $externalCommunity->perPage(),
+                'total' => (int) $externalCommunity->total(),
             ]);
 
         } catch (\Exception $exception) {
