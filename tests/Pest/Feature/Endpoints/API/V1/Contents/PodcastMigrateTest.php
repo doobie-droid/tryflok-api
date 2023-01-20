@@ -96,7 +96,6 @@ test("podcast data migrated from rss link: https://anchor.fm/s/1f5c9468/podcast/
         $this->assertTrue($content->benefactors()->count() === 1);
     }
     
-    $this->assertEquals(4, 4);
 });
 
 test("Rss link rejected when podcast is already in a digiverse: https://anchor.fm/s/1f5c9468/podcast/rss", function () {

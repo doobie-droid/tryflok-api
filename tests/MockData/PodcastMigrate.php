@@ -12,10 +12,10 @@ class podcastMigrate
                 =>
                 "https://anchor.fm/s/1f5c9468/podcast/play/17777994/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fproduction%2F2020-7-9%2F96924678-44100-2-357b7140db317.mp3",
                 'storage_provider_audio_id' => "ccd918de-8d2f-41b2-9cdd-4aa5c4d456c0",
-                'storage_provider'=> "Anchor Podcasts",
-                'image_link'=>
+                'storage_provider' => "Anchor Podcasts",
+                'image_link' =>
                 "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded/5161610/5161610-1590779428702-3652c17fdf7de.jpg",
-                'storage_provider_image_id'=> "5c15353f-f356-41e8-83c9-6cf25dcb625f"
+                'storage_provider_image_id' => "5c15353f-f356-41e8-83c9-6cf25dcb625f"
             ),
             1 => array(
                 'url'
@@ -43,6 +43,114 @@ class podcastMigrate
             )
 
         );
+    }
+    public static function getUpdatedPodcastContent(): array
+    {
+        $new_content =  array(
+            0 =>
+            array(
+                'title' =>
+                array(
+                    '@cdata' => 'new_content_0',
+                ),
+                'description' =>
+                array(
+                    '@cdata' => 'new_content_description_0',
+                ),
+                'link' => 'https://anchor.fm/thought-experiments/episodes/2020-on-dreams-and-revolution-deferred-enebj3',
+                'guid' =>
+                array(
+                    '@value' => 'storage_provider_id_0',
+                    '@attributes' =>
+                    array(
+                        'isPermaLink' => 'false',
+                    ),
+                ),
+                'dc:creator' =>
+                array(
+                    '@cdata' => 'David Ejim',
+                ),
+                'pubDate' => 'Sun, 06 Dec 2021 14:33:08 GMT',
+                'enclosure' =>
+                array(
+                    '@value' => '',
+                    '@attributes' =>
+                    array(
+                        'url' => 'new_content_audio_link_0',
+                        'length' => '35701009',
+                        'type' => 'audio/mpeg',
+                    ),
+                ),
+                'itunes:summary' => 'new_content_description_0',
+                'itunes:explicit' => 'No',
+                'itunes:duration' => '00:37:11',
+                'itunes:image' =>
+                array(
+                    '@value' => '',
+                    '@attributes' =>
+                    array(
+                        'href' => 'https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded/5161610/5161610-1590779428702-3652c17fdf7de.jpg',
+                    ),
+                ),
+                'itunes:season' => '1',
+                'itunes:episode' => '15',
+                'itunes:episodeType' => 'full',
+            ),
+            1 =>
+            array(
+                'title' =>
+                array(
+                    '@cdata' => 'new_content_1',
+                ),
+                'description' =>
+                array(
+                    '@cdata' => 'new_content_description_1',
+                ),
+                'link' => 'https://anchor.fm/thought-experiments/episodes/The-climate-of-freedom-blasphemy-and-the-morality-of-avenging-God-ej5i6n',
+                'guid' =>
+                array(
+                    '@value' => 'storage_provider_id_1',
+                    '@attributes' =>
+                    array(
+                        'isPermaLink' => 'false',
+                    ),
+                ),
+                'dc:creator' =>
+                array(
+                    '@cdata' => 'David Ejim',
+                ),
+                'pubDate' => 'Sat, 05 Sep 2021 05:21:36 GMT',
+                'enclosure' =>
+                array(
+                    '@value' => '',
+                    '@attributes' =>
+                    array(
+                        'url' => 'new_content_audio_link_1',
+                        'length' => '48654798',
+                        'type' => 'audio/mpeg',
+                    ),
+                ),
+                'itunes:summary' => 'new_content_description_1',
+                'itunes:explicit' => 'No',
+                'itunes:duration' => '00:50:40',
+                'itunes:image' =>
+                array(
+                    '@value' => '',
+                    '@attributes' =>
+                    array(
+                        'href' => 'new_content_cover_image_1',
+                    ),
+                ),
+                'itunes:season' => '1',
+                'itunes:episode' => '14',
+                'itunes:episodeType' => 'full',
+            ),
+        );
+        $old_data_array = self::getPodcastContent();
+        array_unshift($old_data_array["rss"]["channel"]["item"], $new_content[1]);
+        array_unshift($old_data_array["rss"]["channel"]["item"], $new_content[0]);
+        $old_data_array["rss"]["channel"]["image"]["url"] = "new_image_link";
+        return $old_data_array;
     }
     public static function getPodcastContent(): array
     {

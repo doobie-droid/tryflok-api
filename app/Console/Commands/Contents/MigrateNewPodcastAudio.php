@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Console\Commands\Users;
+namespace App\Console\Commands\Contents;
 
 use Illuminate\Console\Command;
 use App\Models\Podcast as PodcastModel;

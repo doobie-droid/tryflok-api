@@ -9,6 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use App\Models\Collection;
+use App\Models\Asset;
 use Illuminate\Support\Facades\Log;
 use App\Services\Podcast\PodcastApi;
 use App\Traits\SendMail;
@@ -26,6 +27,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
 
     public $podcast;
     public $podcastError;
+    public $user;
 
     public function __construct($data)
     {
@@ -42,7 +44,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
     {
         $rss_link = $this->podcast->rss_link;
         $digiverse = Collection::where('id', $this->podcast->digiverse_id)->where('type', 'digiverse')->first();
-        $user = $digiverse->owner;
+        $this->user = $digiverse->owner;
         $cover_asset_id = $this->podcast->cover_asset_id;
         $podcast = new PodcastApi;
         $response = $podcast->fetchPodcastData($rss_link);
@@ -90,7 +92,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
                 $podcast_audio_link = (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : "not_stated");
 
                 MigratePodcastAudioJob::dispatch([
-                    'user' => $user,
+                    'user' => $this->user,
                     'digiverse' => $digiverse,
                     'description' => $podcast_episode_description,
                     'title' => $podcast_episode_title,
@@ -102,13 +104,14 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
             } else {
                 $this->podcast->number_of_episodes = count($podcastArray);
                 $this->podcast->most_recent_episode_date = $rss_most_recent_episode;
-                $cover_picture = $this->podcast->coverAsset();
+                $cover_picture = Asset::where('id', $this->podcast->coverAsset->id)->first();
                 $cover_picture->url = $cover_image_url;
                 $this->podcast->save();
                 $cover_picture->save();
                 return;
             }
         }
+        Log::info('End Migration of Podcast Collection Updates');
     }
 
     public function failed(\Throwable $exception)
