@@ -16,6 +16,7 @@ use App\Models\Collection;
 use App\Jobs\Content\MigratePodcastAudio as MigratePodcastAudioJob;
 use App\Models\Podcast as PodcastModel;
 use App\Traits\SendMail;
+use Illuminate\Support\Str;
 
 class MigratePodcastCollection implements ShouldQueue
 {
@@ -52,7 +53,7 @@ class MigratePodcastCollection implements ShouldQueue
     public function handle()
     {
         //
-        Log::info('Begin Migration of Podcast Collection');
+
         $podcast = new PodcastApi;
         $response = $podcast->fetchPodcastData($this->rssLink);
         if (!$response) {
@@ -60,52 +61,85 @@ class MigratePodcastCollection implements ShouldQueue
             $this->sendMail();
             return;
         }
+
         $podcastArray = $response["rss"]["channel"]["item"];
-        $storage_provider = isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"]: 'not_stated' ;
-        if (isset($response["rss"]["channel"]["image"])) {
-            $url = $response["rss"]["channel"]["image"]["url"];
-        } else if (isset($response["rss"]["channel"]["itunes:image"])) {
-            $url = $response["rss"]["channel"]["itunes:image"]["@attributes"]["href"];
+        $storage_provider = isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"] : 'not_stated';
+
+        if (isset($response["rss"]["channel"]["item"][0]["guid"]["@cdata"])) {
+            $storage_provider_id = $response["rss"]["channel"]["item"][0]["guid"]["@cdata"];
+        } else if (isset($response["rss"]["channel"]["item"][0]["guid"]["@value"])) {
+            $storage_provider_id = $response["rss"]["channel"]["item"][0]["guid"]["@value"];
         } else {
-            $url = null;
-        };
+            $storage_provider_id = Str::uuid();
+        }
+
+        if (isset($response["rss"]["channel"]["image"]["url"])) {
+            $cover_image_url = $response["rss"]["channel"]["image"]["url"];
+        } else if (isset($response["rss"]["channel"]["itunes:image"])) {
+            $cover_image_url = $response["rss"]["channel"]["itunes:image"]["@attributes"]["href"];
+        } else if (isset($response["rss"]["channel"]["image"][0])) {
+            $cover_image_url = $response["rss"]["channel"]["image"][0]["url"];
+        } else {
+            $cover_image_url = 'not_stated';
+        }
         $podcast_collection_cover_asset = Asset::create([
-            'url' => $url,
+            'url' => $cover_image_url,
             'storage_provider' => $storage_provider,
-            'storage_provider_id' => (isset($response["rss"]["channel"]["item"][0]["guid"]["@cdata"]) ? $response["rss"]["channel"]["item"][0]["guid"]["@cdata"] : $response["rss"]["channel"]["item"][0]["guid"]["@value"]),
+            'storage_provider_id' => $storage_provider_id,
             'asset_type' => 'image',
             'mime_type' => 'image/jpeg',
             'processing_complete' => 1,
         ]);
-        
+
         foreach ($podcastArray as $podcastitem) {
+            if (array_key_exists("title", $podcastitem)) {
+                $podcast_episode_title = isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem['title'];
+            } else {
+                $podcast_episode_title = "untitled";
+            }
+
+            if (array_key_exists("description", $podcastitem)) {
+
+                $podcast_episode_description = isset($podcastitem["description"]["@cdata"]) ? $podcastitem["description"]["@cdata"] : $podcastitem['description'];
+            } else {
+                $podcast_episode_description = "Summary not available....";
+            }
+
+            if (is_array($podcastitem["guid"])) {
+                $podcast_audio_id = isset($podcastitem["guid"]["@cdata"]) ? $podcastitem["guid"]["@cdata"] : $podcastitem["guid"]["@value"];
+            } else {
+                $podcast_audio_id = $podcastitem["guid"] ? $podcastitem["guid"] : "not_stated";
+            }
+            $podcast_audio_link = (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : "not_stated");
+
+
             MigratePodcastAudioJob::dispatch([
                 'user' => $this->user,
                 'digiverse' => $this->digiverse,
-                'description' => (isset($podcastitem["description"]["@cdata"]) ? $podcastitem["description"]["@cdata"] : $podcastitem["description"]),
-                'title' => (isset($podcastitem["title"]["@cdata"]) ? $podcastitem["title"]["@cdata"] : $podcastitem["title"]),
-                'audio_link' => (isset($podcastitem["enclosure"]["@attributes"]) ? $podcastitem["enclosure"]["@attributes"]["url"] : null),
+                'description' => $podcast_episode_description,
+                'title' => $podcast_episode_title,
+                'audio_link' => $podcast_audio_link,
                 'cover_picture_id' => $podcast_collection_cover_asset->id,
-                'storage_provider'=>$storage_provider,
-                'storage_provider_id'=>(isset($podcastitem["guid"]["@cdata"]) ? $podcastitem["guid"]["@cdata"]: $podcastitem["guid"]["@value"])
+                'storage_provider' => $storage_provider,
+                'storage_provider_id' => $podcast_audio_id
             ]);
         }
-        
+
         PodcastModel::create([
             'digiverse_id' => $this->digiverse->id,
             'rss_link' => $this->rssLink,
             'number_of_episodes' => count($podcastArray),
-            'cover_asset_id'=> $podcast_collection_cover_asset->id,
+            'cover_asset_id' => $podcast_collection_cover_asset->id,
             'most_recent_episode_date' => strtotime($response["rss"]["channel"]["item"][0]["pubDate"])
         ]);
 
         Log::info('End Migration of Podcast Collection');
-       
     }
 
     public function failed(\Throwable $exception)
 
     {
+        $this->podcastError = "Your podcast collection could not be added";
         $this->sendMail();
         Log::error($exception);
     }
