@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use App\Models\Content;
 use App\Models\Asset;
 use Illuminate\Support\Str;
+
 class MigratePodcastAudio implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -42,7 +43,16 @@ class MigratePodcastAudio implements ShouldQueue
 
     public function handle()
     {
-        Log::info('Begin Migration of Podcast Audio');
+        if ($this->title === "untitled") {
+            $this->podcastError = "The podcast with id number {$this->storage_provider_id} was not added because there is no title ";
+            $this->sendMail();
+            return;
+        }
+        if ($this->audio_link === "not_stated") {
+            $this->podcastError = "The podcast with title {$this->title} was not added because there is no audio file ";
+            $this->sendMail();
+            return;
+        }
         $content = Content::create([
             'title' => $this->title,
             'description' => $this->description,
@@ -77,7 +87,7 @@ class MigratePodcastAudio implements ShouldQueue
         $content->prices()->create([
             'interval' => 'one-off',
             'interval_amount' => 1,
-        ]);  
+        ]);
 
         $this->digiverse->contents()->attach($content->id, [
             'id' => Str::uuid(),

@@ -25,7 +25,7 @@ class Kernel extends ConsoleKernel
         Commands\Users\CreatorsWeeklyValidation::class,
         Commands\Users\MailAnonymousUsersForLiveEvents::class,
         Commands\Users\LinkAnonymousPurchasesToUsers::class,
-        Commands\Users\MigrateNewPodcastAudio::class,
+        Commands\Contents\MigrateNewPodcastAudio::class,
         Commands\Users\TipUsersRecurrently::class,
         Commands\Users\TipUsersRecurrentlyWithWallet::class,
         // Commands\Users\CreatorsMonthlyValidation::class,

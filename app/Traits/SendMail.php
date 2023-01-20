@@ -13,6 +13,7 @@ trait SendMail
         Mail::to($this->user)->send(new YoutubeMigrateMail([
             'user' => $this->user,
             'message' => $message,
+            'subject'=> 'Podcast Migration failed'
         ]));
     }
 }

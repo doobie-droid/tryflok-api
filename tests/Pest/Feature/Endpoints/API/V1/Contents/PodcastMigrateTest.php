@@ -96,10 +96,9 @@ test("podcast data migrated from rss link: https://anchor.fm/s/1f5c9468/podcast/
         $this->assertTrue($content->benefactors()->count() === 1);
     }
     
-    $this->assertEquals(4, 4);
 });
 
-test("Rss link rejected when podcast is already in a digivers: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
+test("Rss link rejected when podcast is already in a digiverse: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
     $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
     stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
     $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
@@ -115,6 +114,27 @@ test("Rss link rejected when podcast is already in a digivers: https://anchor.fm
     ]);
 
 
+});
+test("Rss link rejected when a different user has added it: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
+    $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
+    stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
+    $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
+        'rssLink' => $rssLink,
+        'digiverse_id' => $this->digiverse->id,
+    ]);
+
+    $this->digiverse2 = Models\Collection::factory()
+        ->for($this->user, 'owner')
+        ->digiverse()
+        ->create();
+
+    $secondpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
+        'rssLink' => $rssLink,
+        'digiverse_id' => $this->digiverse2->id,
+    ]);
+    $secondpostrequest->assertStatus(400)->assertJson([
+        "message" => "This Rss Link has already been added to TryFlok By a user with name {$this->user->name}",
+    ]);
 });
 test('mail is sent for invalid podcast migration', function () {
     Mail::fake();

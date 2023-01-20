@@ -42,6 +42,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Rules\YoutubeUrl;
 use App\Models\Podcast as PodcastModel;
+use Verdant\XML2Array;
 
 class ContentController extends Controller
 {
@@ -1871,7 +1872,7 @@ class ContentController extends Controller
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
-            
+
             $user = $request->user();
             $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
 
@@ -1880,24 +1881,24 @@ class ContentController extends Controller
             }
 
             $digiverse_full = PodcastModel::where('digiverse_id', '=', $request->digiverse_id)->first();
-            if($digiverse_full){
+            if ($digiverse_full) {
                 return $this->respondBadRequest("This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.");
             }
-            
+
             $podcast_exists = PodcastModel::where('rss_link', '=', $request->rssLink)->first();
             if ($podcast_exists) {
                 return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a user with name {$podcast_exists->digiverse->owner->name}");
             }
 
-            
+
 
             $client = new GuzzleClient;
             $response = $client->get($request->rssLink);
             $headers = $response->getHeaders();
-            
+
             foreach ($headers as $name => $value) {
                 if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
-                    
+
                     MigratePodcastJob::dispatch([
                         'rssLink' => $request->rssLink,
                         'digiverse' => $digiverse,
@@ -1908,8 +1909,7 @@ class ContentController extends Controller
             }
             return $this->respondBadRequest('Invalid Rss Link');
         } catch (\Exception $exception) {
-                return $this->respondInternalError('Oops, an error occurred. Please try again later');
-            
+            return $this->respondInternalError('Oops, an error occurred. Please try again later');
         }
     }
 

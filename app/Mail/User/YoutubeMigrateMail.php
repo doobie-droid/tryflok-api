@@ -22,6 +22,7 @@ class YoutubeMigrateMail extends Mailable
     {
         $this->user = $data['user'];
         $this->message = $data['message'];
+        $this->subject = $data['subject'] ? $data['subject'] : 'Youtube migrate failed!';
     }
 
     /**
@@ -34,6 +35,6 @@ class YoutubeMigrateMail extends Mailable
         return $this->view('emails.user.content.youtube-migrate-unsuccessful')->with([
             'user' => $this->user,
             'failure_message' => $this->message,
-        ])->subject('Youtube migrate failed!');
+        ])->subject($this->subject);
     }
 }
