@@ -1887,7 +1887,7 @@ class ContentController extends Controller
 
             $podcast_exists = PodcastModel::where('rss_link', '=', $request->rssLink)->first();
             if ($podcast_exists) {
-                return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a user with name {$podcast_exists->digiverse->owner->name}");
+                return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT");
             }
 
 
