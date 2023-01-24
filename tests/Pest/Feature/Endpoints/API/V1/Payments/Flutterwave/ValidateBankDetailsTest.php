@@ -1,11 +1,5 @@
 <?php
 
-use App\Models;
-use Tests\MockData;
-use Illuminate\Support\Facades\Mail;
-
-
-
 
 test("Bank Details are validated via Flutterwave API", function () {
 
