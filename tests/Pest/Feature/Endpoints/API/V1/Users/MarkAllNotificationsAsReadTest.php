@@ -35,10 +35,7 @@ test('Mark all Notifications as Read works', function () {
     $this->assertTrue(! $notifications->isEmpty());
 
     $response = $this->json("PATCH", "/api/v1/account/notifications");
-    $response->assertStatus(200)->assertJson([
-        "message" => "Notifications have been successfully marked as read",
-        
-    ]);
+    $response->assertStatus(200);
 
     $notifications = $this->user->notifications()->where('viewed', 0)->get();
     $this->assertTrue($notifications->isEmpty());

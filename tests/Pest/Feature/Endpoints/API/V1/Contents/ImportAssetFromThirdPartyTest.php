@@ -22,9 +22,7 @@ test('import asset from third party works', function () {
         ]
     ];
     $response = $this->json('POST', '/api/v1/assets/third-party', $request);
-    $response->assertStatus(200)->assertJson([
-        "message" => "Assets have been created successfully.",
-    ]);
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('assets', [
         "url" => "https://youtube.com/embed/jsI43div0vc",

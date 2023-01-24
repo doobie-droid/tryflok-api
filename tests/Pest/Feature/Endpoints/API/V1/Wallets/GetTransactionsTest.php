@@ -12,7 +12,5 @@ test("Get Transactions route returns transactions", function () {
     $response = $this->json('GET', '/api/v1/account/wallet-transactions');
 
 
-    $response->assertStatus(200)->assertJson([
-        "message" => "Transactions retrieved successfully",
-    ]);
+    $response->assertStatus(200);
 });

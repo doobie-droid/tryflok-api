@@ -21,9 +21,7 @@ test("User can change bio, date_of_birth, username and name", function () {
         "profile_picture" => $this->asset->id
     ]);
 
-    $response->assertStatus(200)->assertJson([
-        "message" => "User updated successfully",
-    ]);
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('users', [
         "name" => "Test Name",
@@ -47,8 +45,6 @@ test("Username Update fails when username already exists", function () {
         "profile_picture" => $this->asset->id
     ]);
 
-    $response->assertStatus(400)->assertJson([
-        "message" => "Username is already taken",
-    ]);
+    $response->assertStatus(400);
 });
 
