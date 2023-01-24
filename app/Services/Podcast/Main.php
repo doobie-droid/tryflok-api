@@ -35,7 +35,6 @@ class Main extends API
             $response = $this->getClient()->GET($rssLink);
             $xmlResponse = $response->getBody()->getContents();
             $array = XML2Array::createArray($xmlResponse);
-            Log::info($array);
             return $array;
         } catch (ClientException $exception) {
             return response()->json([

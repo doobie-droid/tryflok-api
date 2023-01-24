@@ -133,7 +133,7 @@ test("Rss link rejected when a different user has added it: https://anchor.fm/s/
         'digiverse_id' => $this->digiverse2->id,
     ]);
     $secondpostrequest->assertStatus(400)->assertJson([
-        "message" => "This Rss Link has already been added to TryFlok By a user with name {$this->user->name}",
+        "message" => "This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT",
     ]);
 });
 test('mail is sent for invalid podcast migration', function () {

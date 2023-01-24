@@ -28,6 +28,7 @@ class MigratePodcastAudio implements ShouldQueue
     public $cover_picture_id;
     public $storage_provider_id;
     public $storage_provider;
+    public $date_of_publish;
 
     public function __construct($data)
     {
@@ -39,6 +40,7 @@ class MigratePodcastAudio implements ShouldQueue
         $this->cover_picture_id = $data['cover_picture_id'];
         $this->storage_provider_id = $data['storage_provider_id'];
         $this->storage_provider = $data['storage_provider'];
+        $this->date_of_publish = $data['date_of_publish'];
     }
 
     public function handle()
@@ -73,6 +75,13 @@ class MigratePodcastAudio implements ShouldQueue
             'mime_type' => 'audio/mpeg',
             'processing_complete' => 1,
         ]);
+
+        if($this->date_of_publish){
+            $content->created_at = $this->date_of_publish;
+            $audio_asset->created_at = $this->date_of_publish;
+            $content->save();
+            $audio_asset->save();
+        }
 
         $content->assets()->attach($audio_asset->id, [
             'id' => Str::uuid(),
