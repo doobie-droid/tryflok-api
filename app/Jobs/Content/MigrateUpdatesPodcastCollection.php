@@ -83,6 +83,14 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
                     $podcast_episode_description = "Summary not available....";
                 }
 
+                if (array_key_exists("pubDate", $podcastitem)) {
+                    $date_of_publish =
+                    isset($podcastitem["pubDate"]["@cdata"]) ? $podcastitem["pubDate"]["@cdata"] :
+                    $podcastitem['pubDate'];
+                } else {
+                    $date_of_publish = null;
+                }
+
                 if (is_array($podcastitem["guid"])) {
                     $podcast_audio_id = isset($podcastitem["guid"]["@cdata"]) ? $podcastitem["guid"]["@cdata"] : $podcastitem["guid"]["@value"];
                 } else {
@@ -99,7 +107,8 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
                     'audio_link' => $podcast_audio_link,
                     'cover_picture_id' => $cover_asset_id,
                     'storage_provider' => $storage_provider,
-                    'storage_provider_id' => $podcast_audio_id
+                    'storage_provider_id' => $podcast_audio_id,
+                    'date_of_publish' => $date_of_publish,
                 ]);
             } else {
                 $this->podcast->number_of_episodes = count($podcastArray);
