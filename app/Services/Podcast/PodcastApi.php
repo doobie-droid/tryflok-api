@@ -12,13 +12,12 @@ class PodcastApi
 
     public function __construct()
     {
-        // if (config('app.env') == 'testing') {
-        //     $this->driver = new Test;
-        // } else {
+        if (config('app.env') == 'testing') {
+            $this->driver = new Test;
+        } else {
             
-        //     $this->driver = new Main;
-        // }
-        $this->driver = new Test;
+            $this->driver = new Main;
+        }
     }
 
     public function fetchPodcastData(string $rssLink): array
