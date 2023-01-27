@@ -15,7 +15,7 @@ class PodcastApi
         if (config('app.env') == 'testing') {
             $this->driver = new Test;
         } else {
-            
+
             $this->driver = new Main;
         }
     }
