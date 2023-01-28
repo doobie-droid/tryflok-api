@@ -3,7 +3,7 @@
 use App\Models;
 
 
-test('Generate payouts works when user is signed in', function () {
+test('Get payouts works when user is signed in', function () {
     $this->user = Models\User::factory()->create();
     $this->be($this->user);
     $response = $this->json('GET', '/api/v1/account/payout?page=1&limit=10');
