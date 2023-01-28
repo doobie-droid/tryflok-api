@@ -48,7 +48,14 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
         $cover_asset_id = $this->podcast->cover_asset_id;
         $podcast = new PodcastApi;
         $response = $podcast->fetchPodcastData($rss_link);
-        $podcastArray = $response["rss"]["channel"]["item"];
+
+
+        if (array_key_exists(0, $response["rss"]["channel"]["item"])) {
+            $podcastArray = $response["rss"]["channel"]["item"];
+        } else {
+            $podcastArray = [];
+            $podcastArray[0] = $response["rss"]["channel"]["item"];
+        }
 
         $storage_provider = isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"] : 'not_stated';
 
@@ -63,6 +70,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
         }
 
         $flok_most_recent_episode = $this->podcast->most_recent_episode_date;
+        
         $rss_most_recent_episode = strtotime($podcastArray[0]["pubDate"]);
 
 

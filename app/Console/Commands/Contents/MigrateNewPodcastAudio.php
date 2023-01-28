@@ -5,6 +5,7 @@ namespace App\Console\Commands\Contents;
 use Illuminate\Console\Command;
 use App\Models\Podcast as PodcastModel;
 use App\Jobs\Content\MigrateUpdatesPodcastCollection as UpdatePodcastCollectionJob;
+use Illuminate\Support\Facades\Log;
 
 class MigrateNewPodcastAudio extends Command
 {
@@ -40,7 +41,7 @@ class MigrateNewPodcastAudio extends Command
     public function handle()
     {
          try{
-            
+            Log::info('Update Podcast started');
             PodcastModel::where('number_of_episodes', '>=', 0)->chunk(1000, function ($podcasts) {
                 foreach($podcasts as $podcast){
                     UpdatePodcastCollectionJob::dispatch([
