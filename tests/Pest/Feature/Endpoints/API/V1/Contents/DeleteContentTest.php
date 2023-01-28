@@ -1,6 +1,7 @@
 <?php
 
 use App\Models;
+use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     $this->user = Models\User::factory()->create();
@@ -45,3 +46,21 @@ test('Content Deletion fails when content has active purchases', function () {
     $this->assertNotSoftDeleted($this->content);
 });
 
+
+test('Content Archival works when user owns content', function () {
+
+    $start_time = time();
+    $response = $this->json('DELETE', "/api/v1/contents/{$this->content->id}/archive");
+    $response->assertStatus(200);
+    $content = Models\Content::where('id', $this->content->id)->first();
+    $this->assertGreaterThanOrEqual($start_time, strtotime($content->archived_at)); 
+});
+
+test('Content Archival fails when user does not own content', function () {
+
+    $user2 = Models\User::factory()->create();
+    $this->be($user2);
+    $response = $this->json('DELETE', "/api/v1/contents/{$this->content->id}/archive");
+    $response->assertStatus(400);
+ 
+});
