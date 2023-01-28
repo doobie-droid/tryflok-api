@@ -62,7 +62,13 @@ class MigratePodcastCollection implements ShouldQueue
             return;
         }
 
-        $podcastArray = $response["rss"]["channel"]["item"];
+        if (array_key_exists(0, $response["rss"]["channel"]["item"])) {
+            $podcastArray = $response["rss"]["channel"]["item"];
+        } else {
+            $podcastArray = [];
+            $podcastArray[0] = $response["rss"]["channel"]["item"];
+        }
+        
         $storage_provider = isset($response["rss"]["channel"]["generator"]) ? $response["rss"]["channel"]["generator"] : 'not_stated';
 
         if (isset($response["rss"]["channel"]["item"][0]["guid"]["@cdata"])) {
@@ -93,18 +99,18 @@ class MigratePodcastCollection implements ShouldQueue
 
         foreach ($podcastArray as $podcastitem) {
             if (array_key_exists("title", $podcastitem)) {
-                $podcast_episode_title = isset($podcastitem["title"]["@cdata"]) ? 
-                $podcastitem["title"]["@cdata"] :
-                 $podcastitem['title'];
+                $podcast_episode_title = isset($podcastitem["title"]["@cdata"]) ?
+                    $podcastitem["title"]["@cdata"] :
+                    $podcastitem['title'];
             } else {
                 $podcast_episode_title = "untitled";
             }
 
-            if(array_key_exists("pubDate",$podcastitem)){
+            if (array_key_exists("pubDate", $podcastitem)) {
                 $date_of_publish =
-                isset($podcastitem["pubDate"]["@cdata"]) ? $podcastitem["pubDate"]["@cdata"] :
-                $podcastitem['pubDate'];
-            }else{
+                    isset($podcastitem["pubDate"]["@cdata"]) ? $podcastitem["pubDate"]["@cdata"] :
+                    $podcastitem['pubDate'];
+            } else {
                 $date_of_publish = null;
             }
 
@@ -133,7 +139,7 @@ class MigratePodcastCollection implements ShouldQueue
                 'cover_picture_id' => $podcast_collection_cover_asset->id,
                 'storage_provider' => $storage_provider,
                 'storage_provider_id' => $podcast_audio_id,
-                'date_of_publish'=>$date_of_publish,
+                'date_of_publish' => $date_of_publish,
             ]);
         }
 
@@ -142,7 +148,7 @@ class MigratePodcastCollection implements ShouldQueue
             'rss_link' => $this->rssLink,
             'number_of_episodes' => count($podcastArray),
             'cover_asset_id' => $podcast_collection_cover_asset->id,
-            'most_recent_episode_date' => strtotime($response["rss"]["channel"]["item"][0]["pubDate"])
+            'most_recent_episode_date' => isset($response["rss"]["channel"]["item"][0])? strtotime($response["rss"]["channel"]["item"][0]["pubDate"]) : strtotime($response["rss"]["channel"]["item"]["pubDate"])
         ]);
 
         Log::info('End Migration of Podcast Collection');

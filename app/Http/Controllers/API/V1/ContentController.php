@@ -484,7 +484,11 @@ class ContentController extends Controller
                 return $this->respondBadRequest('You cannot delete a content that has active purchases');
             }
 
+            $content_holder = $content;
             $content->delete();
+            if ($content_holder->digiverses->first()->podcastContents->isEmpty()) {
+                PodcastModel::where('digiverse_id', $content->digiverses->first()->id)->delete();
+            }
             return $this->respondWithSuccess('Content deleted successfully', [
                 'content' => new ContentResource($content),
             ]);
