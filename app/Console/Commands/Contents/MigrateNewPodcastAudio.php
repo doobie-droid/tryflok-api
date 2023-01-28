@@ -41,7 +41,7 @@ class MigrateNewPodcastAudio extends Command
     public function handle()
     {
          try{
-            Log::info('Update Podcast started');
+            Log::info('Podcast Updates started');
             PodcastModel::where('number_of_episodes', '>=', 0)->chunk(1000, function ($podcasts) {
                 foreach($podcasts as $podcast){
                     UpdatePodcastCollectionJob::dispatch([

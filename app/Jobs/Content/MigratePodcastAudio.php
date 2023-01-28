@@ -64,6 +64,7 @@ class MigratePodcastAudio implements ShouldQueue
             'approved_by_admin' => 1,
             'show_only_in_digiverses' => 1,
             'live_status' => 'inactive',
+            'live_type'=>'podcast',
             'is_challenge' => 0,
         ]);
 

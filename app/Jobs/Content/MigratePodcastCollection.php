@@ -56,7 +56,6 @@ class MigratePodcastCollection implements ShouldQueue
 
         $podcast = new PodcastApi;
         $response = $podcast->fetchPodcastData($this->rssLink);
-        Log::info($response);
         if (!$response) {
             $this->podcastError = "You have entered an invalid Rss Link";
             $this->sendMail();

@@ -70,7 +70,7 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
         }
 
         $flok_most_recent_episode = $this->podcast->most_recent_episode_date;
-        
+
         $rss_most_recent_episode = strtotime($podcastArray[0]["pubDate"]);
 
 
@@ -93,8 +93,8 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
 
                 if (array_key_exists("pubDate", $podcastitem)) {
                     $date_of_publish =
-                    isset($podcastitem["pubDate"]["@cdata"]) ? $podcastitem["pubDate"]["@cdata"] :
-                    $podcastitem['pubDate'];
+                        isset($podcastitem["pubDate"]["@cdata"]) ? $podcastitem["pubDate"]["@cdata"] :
+                        $podcastitem['pubDate'];
                 } else {
                     $date_of_publish = null;
                 }
@@ -118,16 +118,16 @@ class MigrateUpdatesPodcastCollection implements ShouldQueue
                     'storage_provider_id' => $podcast_audio_id,
                     'date_of_publish' => $date_of_publish,
                 ]);
-            } else {
-                $this->podcast->number_of_episodes = count($podcastArray);
-                $this->podcast->most_recent_episode_date = $rss_most_recent_episode;
-                $cover_picture = Asset::where('id', $this->podcast->coverAsset->id)->first();
-                $cover_picture->url = $cover_image_url;
-                $this->podcast->save();
-                $cover_picture->save();
-                return;
             }
         }
+
+        $this->podcast->number_of_episodes = count($podcastArray);
+        $this->podcast->most_recent_episode_date = $rss_most_recent_episode;
+        $cover_picture = Asset::where('id', $this->podcast->coverAsset->id)->first();
+        $cover_picture->url = $cover_image_url;
+        $this->podcast->save();
+        $cover_picture->save();
+
         Log::info('End Migration of Podcast Collection Updates');
     }
 
