@@ -283,7 +283,6 @@ class PaymentController extends Controller
                     }
                 } else {
                     $itemModel = Collection::where('id', $item['id'])->first();
-                    Log::info($itemModel);
                     $itemPrice = $itemModel->prices()->first();
                     $itemPrice = $itemModel->prices()->where('id', $item['price']['id'])->first();
                     if (! is_null($itemPrice) && $itemPrice->amount == 0) {
