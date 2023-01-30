@@ -1057,7 +1057,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:issues,id'],
+                'id' => ['required', 'string', 'exists:content_issues,id'],
             ]);
 
             if ($validator->fails()) {
