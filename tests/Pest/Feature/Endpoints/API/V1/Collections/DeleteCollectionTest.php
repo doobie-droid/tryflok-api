@@ -1,14 +1,12 @@
 <?php
 
 use App\Models;
-use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     $this->user = Models\User::factory()->create();
     $this->be($this->user);
     $this->collection = Models\Collection::factory()
         ->for($this->user, 'owner')
-        ->digiverse()
         ->create();
 });
 
