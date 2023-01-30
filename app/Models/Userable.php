@@ -55,4 +55,9 @@ class Userable extends Model
     {
         return $this->belongsTo(Content::class,'userable_id');
     }
+
+    public function collection()
+    {
+        return $this->belongsTo(Collection::class, 'userable_id');
+    }
 }
