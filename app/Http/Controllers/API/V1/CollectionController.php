@@ -110,7 +110,7 @@ class CollectionController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'digiverse_id' => ['required','exists:collections,id'],
+                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
                 'title' => ['required', 'string'],
                 'description' => ['required', 'string'],
                 'cover.asset_id' => ['required', 'string', 'exists:assets,id', new AssetTypeRule('image')],
@@ -221,7 +221,7 @@ class CollectionController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:collections,id'],
+                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -251,7 +251,7 @@ class CollectionController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id'],
+                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
                 'title' => ['sometimes', 'nullable', 'string'],
                 'description' => ['sometimes', 'nullable', 'string'],
                 'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
@@ -353,7 +353,7 @@ class CollectionController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id'],
+                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
                 'contents' => ['required'],
                 'contents.*.id' => ['required', 'string', 'exists:contents,id'],
                 'contents.*.action' => ['required', 'string', 'in:add,remove'],
@@ -398,7 +398,7 @@ class CollectionController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id'],
+                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
                 'title' => ['sometimes', 'nullable', 'string'],
                 'description' => ['sometimes', 'nullable', 'string'],
                 'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
@@ -623,7 +623,7 @@ class CollectionController extends Controller
                 'order_direction' => $orderDirection,
                 'type' => $types,
             ], [
-                'id' => ['required', 'string', 'exists:collections,id'],
+                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
                 'page' => ['required', 'integer', 'min:1'],
                 'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
                 'keyword' => ['sometimes', 'string', 'max:200'],
