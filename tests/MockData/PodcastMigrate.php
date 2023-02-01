@@ -2,7 +2,7 @@
 
 namespace Tests\MockData;
 
-class podcastMigrate
+class PodcastMigrate
 {
     public static function getAudioAssets(): array
     {
