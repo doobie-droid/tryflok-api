@@ -136,17 +136,17 @@ test("Rss link rejected when a different user has added it: https://anchor.fm/s/
         "message" => "This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT",
     ]);
 });
-test('mail is sent for invalid podcast migration', function () {
-    Mail::fake();
+// test('mail is sent for invalid podcast migration', function () {
+//     Mail::fake();
 
-    $rssLink = 'https://anchor.fm/s/1f5c946odcast/rss';
-    stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
-    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
-        'digiverse_id' => $this->digiverse->id,
-    ]);
-    $response->assertStatus(500)->assertJson([
-        "message" => "Oops, an error occurred. Please try again later",
-    ]);
-    Mail::assertSent(YoutubeMigrateMail::class);
-})->skip();
+//     $rssLink = 'https://anchor.fm/s/1f5c946odcast/rss';
+//     stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
+//     $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
+//         'rssLink' => $rssLink,
+//         'digiverse_id' => $this->digiverse->id,
+//     ]);
+//     $response->assertStatus(500)->assertJson([
+//         "message" => "Oops, an error occurred. Please try again later",
+//     ]);
+//     Mail::assertSent(YoutubeMigrateMail::class);
+// })->skip();

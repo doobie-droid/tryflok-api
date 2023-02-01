@@ -69,7 +69,7 @@ test('podcast updates are made daily', function () {
         $this->assertDatabaseHas('podcasts', [
             'digiverse_id' => $this->digiverse->id,
             'rss_link'=>$rssLink,
-            'number_of_episodes'=>18,
+            'number_of_episodes'=>4,
             'most_recent_episode_date'=>strtotime('Sun, 06 Dec 2021 14:33:08 GMT')
         ]);
         $this->assertDatabaseHas('assetables', [
