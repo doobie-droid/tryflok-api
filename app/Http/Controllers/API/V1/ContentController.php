@@ -289,7 +289,7 @@ class ContentController extends Controller
     {
         try {
             $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string','exists:contents,id,deleted_at,NULL'],
                 'title' => ['sometimes', 'nullable', 'string', 'max:200', 'min:1'],
                 'description' => ['sometimes', 'nullable', 'string'],
                 'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
@@ -502,7 +502,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL' ],
                 'asset_ids' => ['required'],
                 'asset_ids.*' => ['sometimes', 'nullable', 'string', 'exists:assets,id'],
             ]);
@@ -535,7 +535,7 @@ class ContentController extends Controller
     {
         try {
             $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'title' => ['required', 'string', 'max:200', 'min:1'],
                 'description' => ['required', 'string'],
             ]);
@@ -572,7 +572,7 @@ class ContentController extends Controller
     {
         try {
             $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'issue_id' => ['required', 'string', 'exists:content_issues,id'],
                 'title' => ['sometimes', 'nullable', 'string', 'max:200', 'min:1'],
                 'description' => ['sometimes', 'nullable', 'string'],
@@ -616,7 +616,7 @@ class ContentController extends Controller
     {
         try {
             $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'issue_id' => ['required', 'string', 'exists:content_issues,id'],
             ]);
 
@@ -656,7 +656,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -686,7 +686,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1013,7 +1013,7 @@ class ContentController extends Controller
                 'limit' => $limit,
                 'keyword' => $keyword,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'page' => ['required', 'integer', 'min:1'],
                 'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
                 'keyword' => ['sometimes', 'string', 'max:200'],
@@ -1084,7 +1084,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1110,7 +1110,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1132,7 +1132,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1275,7 +1275,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'access_token' => ['sometimes', 'string', 'exists:anonymous_purchases,access_token'],
                 'device_token' => ['sometimes', 'string'],
             ]);
@@ -1403,7 +1403,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
@@ -1428,7 +1428,7 @@ class ContentController extends Controller
             $validator = Validator::make([
                 'id' => $id,
             ], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1489,7 +1489,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'access_token' => ['sometimes', 'string', 'exists:anonymous_purchases,access_token']
             ]);
 
@@ -1560,7 +1560,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1596,7 +1596,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'action' => ['required', 'string', 'in:accept,decline'],
             ]);
 
@@ -1642,7 +1642,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'amount' => ['required', 'integer'],
             ]);
 
@@ -1733,7 +1733,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'contestant' => ['required', 'string', 'exists:users,id'],
             ]);
 
@@ -1922,7 +1922,7 @@ class ContentController extends Controller
         try {
 
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1971,7 +1971,7 @@ class ContentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
