@@ -101,7 +101,7 @@ test("podcast data migrated from rss link: https://anchor.fm/s/1f5c9468/podcast/
 test("Invalid rss link gets an error response: https://anchor.fm/s/1f5c9468/podc/rss", function () {
     $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
         'rssLink' => "https://anchor.fm/s/1f5c9468/podc/rss",
-        'digiverse_id' => $this->digiverse->id,
+        'digiverse_id' => $this->digiverse->id
     ]);
     $response->assertStatus(500);
 });
