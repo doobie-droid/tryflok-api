@@ -144,6 +144,11 @@ class Collection extends Model
         return $this->belongsToMany(Collection::class, 'collection_collection', 'parent_id', 'child_id');
     }
 
+    public function podcastContents()
+    {
+        return $this->belongsToMany(Content::class)->where('live_type','podcast');  
+    }
+
     public function parentCollections()
     {
         return $this->belongsToMany(Collection::class, 'collection_collection', 'child_id', 'parent_id');
