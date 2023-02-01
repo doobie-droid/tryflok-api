@@ -29,7 +29,7 @@ beforeEach(function () {
     ]);
 });
 
-test('podcast updates are made daily', function () {
+test('podcast updates are made hourly', function () {
     Mail::fake();
     $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
     stub_request($rssLink, MockData\PodcastMigrate::getUpdatedPodcastContent());

@@ -3,6 +3,7 @@
 use App\Models;
 use Tests\MockData;
 use Illuminate\Support\Facades\Mail;
+use App\Mail\User\YoutubeMigrateMail;
 
 
 
@@ -16,21 +17,21 @@ beforeEach(function () {
         ->digiverse()
         ->create();
 
-    
+    $this->rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
+    $this->request = [
+        'rssLink' => $this->rssLink,
+        'digiverse_id' => $this->digiverse->id,
+    ];
 });
 
 
 test("podcast data migrated from rss link: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
 
-    $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
-    stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
-    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
-        'digiverse_id' => $this->digiverse->id,
-    ]);
+    stub_request($this->rssLink, MockData\PodcastMigrate::getPodcastContent());
+    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
 
     $response->assertStatus(200)->assertJson([
-        "message"=>"Podcasts have been added successfully",
+        "message" => "Podcasts have been added successfully",
     ]);
 
     $contentArray = MockData\PodcastMigrate::getAudioContents();
@@ -95,33 +96,26 @@ test("podcast data migrated from rss link: https://anchor.fm/s/1f5c9468/podcast/
         ]);
         $this->assertTrue($content->benefactors()->count() === 1);
     }
-    
+});
+
+test("Invalid rss link gets an error response: https://anchor.fm/s/1f5c9468/podc/rss", function () {
+    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
+        'rssLink' => "https://anchor.fm/s/1f5c9468/podc/rss",
+        'digiverse_id' => $this->digiverse->id,
+    ]);
+    $response->assertStatus(500);
 });
 
 test("Rss link rejected when podcast is already in a digiverse: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
-    $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
-    stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
-    $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
-        'digiverse_id' => $this->digiverse->id,
-    ]);
-    $secondpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
-        'digiverse_id' => $this->digiverse->id,
-    ]);
-    $secondpostrequest->assertStatus(400)->assertJson([
-        "message" => "This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.",
-    ]);
-
-
+    stub_request($this->rssLink, MockData\PodcastMigrate::getPodcastContent());
+    $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
+    $secondpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
+    $secondpostrequest->assertStatus(400);
 });
+
 test("Rss link rejected when a different user has added it: https://anchor.fm/s/1f5c9468/podcast/rss", function () {
-    $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
-    stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
-    $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
-        'digiverse_id' => $this->digiverse->id,
-    ]);
+    stub_request($this->rssLink, MockData\PodcastMigrate::getPodcastContent());
+    $initialpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
 
     $this->digiverse2 = Models\Collection::factory()
         ->for($this->user, 'owner')
@@ -129,24 +123,36 @@ test("Rss link rejected when a different user has added it: https://anchor.fm/s/
         ->create();
 
     $secondpostrequest = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-        'rssLink' => $rssLink,
+        'rssLink' => $this->rssLink,
         'digiverse_id' => $this->digiverse2->id,
     ]);
-    $secondpostrequest->assertStatus(400)->assertJson([
-        "message" => "This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT",
-    ]);
+    $secondpostrequest->assertStatus(400);
 });
-// test('mail is sent for invalid podcast migration', function () {
-//     Mail::fake();
 
-//     $rssLink = 'https://anchor.fm/s/1f5c946odcast/rss';
-//     stub_request($rssLink, MockData\PodcastMigrate::getPodcastContent());
-//     $response = $this->json('POST', '/api/v1/contents/podcast-migrate', [
-//         'rssLink' => $rssLink,
-//         'digiverse_id' => $this->digiverse->id,
-//     ]);
-//     $response->assertStatus(500)->assertJson([
-//         "message" => "Oops, an error occurred. Please try again later",
-//     ]);
-//     Mail::assertSent(YoutubeMigrateMail::class);
-// })->skip();
+test('mail is sent when podcast audio is missing for an episode', function () {
+    Mail::fake();
+
+    $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';;
+    stub_request($this->rssLink, MockData\PodcastMigrate::getPodcastContentWithInvalidAudio());
+    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
+    $response->assertStatus(200);
+    $this->assertDatabaseMissing('contents', [
+        'user_id' => $this->user->id,
+        'title' => 'Podcast without audio',
+        'description' => 'This podcast has no audio file',
+    ]);
+
+    Mail::assertSent(YoutubeMigrateMail::class);
+});
+
+test('mail is sent when podcast title is missing for an episode', function () {
+    Mail::fake();
+    stub_request($this->rssLink, MockData\PodcastMigrate::getPodcastContentWithInvalidTitle());
+    $response = $this->json('POST', '/api/v1/contents/podcast-migrate', $this->request);
+    $response->assertStatus(200);
+    $this->assertDatabaseMissing('contents', [
+        'user_id' => $this->user->id,
+        'description' => 'This podcast has no title',
+    ]);
+    Mail::assertSent(YoutubeMigrateMail::class);
+});

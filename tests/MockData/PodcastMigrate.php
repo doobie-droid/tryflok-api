@@ -38,6 +38,36 @@ class podcastMigrate
 
         ];
     }
+    public static function getPodcastContentWithInvalidAudio(): array
+    {
+        $content_with_invalid_audio =  [
+            0 => [
+                'title' => ['@cdata' => 'Podcast without audio'],
+                'description' => ['@cdata' => 'This podcast has no audio file'],
+                'guid' => ['@value' => 'dee19fb6-ed9b-42d2-90ca-ee00b3e42972'],
+                'pubDate' => 'Sat, 05 Sep 2020 05:21:36 GMT',
+                // 'enclosure' => ['@attributes' => ['url' => 'valid_audio_link'],],
+            ]
+        ];
+        $old_data_array = self::getPodcastContent();
+        array_unshift($old_data_array["rss"]["channel"]["item"], $content_with_invalid_audio[0]);
+        return $old_data_array;
+    }
+    public static function getPodcastContentWithInvalidTitle(): array
+    {
+        $content_with_invalid_title =  [
+            0 => [
+                // 'title' => ['@cdata' => 'Podcast without title'],
+                'description' => ['@cdata' => 'This podcast has no title'],
+                'guid' => ['@value' => 'dee19fb6-ed9b-42d2-90ca-ee00b3e42972'],
+                'pubDate' => 'Sat, 05 Sep 2020 05:21:36 GMT',
+                'enclosure' => ['@attributes' => ['url' => 'valid_audio_link'],],
+            ]
+        ];
+        $old_data_array = self::getPodcastContent();
+        array_unshift($old_data_array["rss"]["channel"]["item"], $content_with_invalid_title[0]);
+        return $old_data_array;
+    }
     public static function getUpdatedPodcastContent(): array
     {
         $new_content =  [
