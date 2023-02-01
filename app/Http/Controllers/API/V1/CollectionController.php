@@ -355,7 +355,7 @@ class CollectionController extends Controller
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
                 'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
                 'contents' => ['required'],
-                'contents.*.id' => ['required', 'string', 'exists:contents,id'],
+                'contents.*.id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'contents.*.action' => ['required', 'string', 'in:add,remove'],
             ]);
 
