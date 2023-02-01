@@ -126,7 +126,9 @@ test("Rss link rejected when a different user has added it: https://anchor.fm/s/
         'rssLink' => $this->rssLink,
         'digiverse_id' => $this->digiverse2->id,
     ]);
+
     $secondpostrequest->assertStatus(400);
+
 });
 
 test('mail is sent when podcast audio is missing for an episode', function () {

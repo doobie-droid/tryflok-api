@@ -53,7 +53,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('flok:send-creator-weekly-validation-emails')->weeklyOn(6, '00:00');
         $schedule->command('flok:mail-anonymous-users-for-live-events')->hourly();
         $schedule->command('flok:link-anonymous-purchases-to-users')->twiceDaily(0, 12);
-        $schedule->command('flok:migrate-new-podcast-audio')->daily();
+        $schedule->command('flok:migrate-new-podcast-audio')->hourly();
         $schedule->command('flok:tip-users-recurrently')->hourly();
         $schedule->command('flok:tip-users-recurrently-with-wallet')->hourly();
         // $schedule->command('flok:send-monthly-validation-emails')->lastDayOfMonth('15:00');
