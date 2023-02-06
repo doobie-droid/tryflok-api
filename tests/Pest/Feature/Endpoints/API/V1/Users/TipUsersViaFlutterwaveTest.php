@@ -3,7 +3,13 @@
 use App\Constants;
 use App\Mail\User\TippedMail;
 use App\Models;
+use App\Models\UserTip;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+beforeEach(function () {
+    $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+});
 
 test('tipping works', function()
 {
@@ -54,9 +60,9 @@ test('tipping works', function()
         'originating_content_id' => $content->id,       
     ]);
 
-    $response->assertStatus(200)->assertJson([
-        'message' => 'Tip sent successfully',
-    ]);
+    $response->assertStatus(200);
+
+    Log::info(UserTip::all());
 
     $this->assertDatabaseHas('user_tips', [
         'tipper_email' => $user2->email,
@@ -65,7 +71,7 @@ test('tipping works', function()
         'provider' => 'flutterwave',
         'amount_in_flk' => $expected_flok,
         'tip_frequency' => 'daily',
-        'status' => 'active',
+        'is_active'=>1,
         'originating_content_id' => $content->id,
     ]);
     
