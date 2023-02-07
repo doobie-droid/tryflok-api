@@ -181,7 +181,7 @@ test('webhook from easy fund wallet works', function () {
             'id' => $transaction_id,
         ],
     ], [
-        'verif-hash' => config('payment.providers.flutterwave.webhook_secret'),
+        'verif-hash' => 'testing_secret',
     ]);
 
     $response->assertStatus(200)->assertJson([
