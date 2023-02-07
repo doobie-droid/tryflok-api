@@ -1,11 +1,8 @@
 <?php 
 
 use App\Constants;
-use App\Mail\User\TippedMail;
 use App\Models;
-use App\Models\UserTip;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
@@ -61,8 +58,6 @@ test('tipping works', function()
     ]);
 
     $response->assertStatus(200);
-
-    Log::info(UserTip::all());
 
     $this->assertDatabaseHas('user_tips', [
         'tipper_email' => $user2->email,
