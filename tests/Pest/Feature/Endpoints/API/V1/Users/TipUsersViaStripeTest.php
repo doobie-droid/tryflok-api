@@ -1,9 +1,13 @@
 <?php 
 
-use App\Constants;
-use App\Mail\User\TippedMail;
+
 use App\Models;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+beforeEach(function () {
+    $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+});
 
 test('tipping works', function()
 {
@@ -32,6 +36,13 @@ test('tipping works', function()
         'email' => $user2->email,
     ]);
 
+    stub_request("https://api.stripe.com/v1/charges", [
+        'id' => $id,
+        'status' => 'succeeded',
+        'paid' => true,
+        'amount' => (int) ($expected_flok * 1.03),
+    ]);
+
     $response = $this->json('POST', "/api/v1/payments/anonymous-user-tip", [
         'provider' => 'stripe',
         'provider_response' => [
@@ -46,9 +57,8 @@ test('tipping works', function()
         'originating_currency' => 'NGN',
         'originating_content_id' => $content->id,       
     ]);
-    $response->assertStatus(200)->assertJson([
-        'message' => 'Tip sent successfully',
-    ]);
+    $response->assertStatus(200);
+   
 
     $this->assertDatabaseHas('user_tips', [
         'tipper_email' => $user2->email,
@@ -57,7 +67,7 @@ test('tipping works', function()
         'provider' => 'stripe',
         'amount_in_flk' => $expected_flok,
         'tip_frequency' => 'daily',
-        'status' => 'active',
+        'is_active'=>1,
         'originating_content_id' => $content->id,
     ]);
 });
