@@ -1,12 +1,15 @@
-<?php 
+<?php
 
 use App\Constants;
 use App\Models;
 use Tests\MockData;
 use Illuminate\Support\Str;
 
-test('non signed up user can purchase a content', function () 
-{
+beforeEach(function () {
+    $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+});
+
+test('non signed up user can purchase a content', function () {
     $user = Models\User::factory()->create();
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
@@ -33,19 +36,18 @@ test('non signed up user can purchase a content', function ()
             'amount' => $amount_spent,
         ],
     ]);
-
+    $total_amount = bcdiv($amount_spent, $naira_to_dollar->value, 2);
     $request = [
         'items' => [
             [
-            'id' => $content->id,
-            'type' => 'content',
-            'price' => [
-                'amount' => 10,
-                'id' => $price->id,
-                'interval' => 'one-off',
-                'interval_amount' => 1,
-            ],
-        ]
+                'id' => $content->id,
+                'type' => 'content',
+                'price_id' => $price->id,
+                'price_amount' => 10,
+                'price_interval' => 'one-off',
+                'price_interval_amount' => 1
+
+            ]
         ],
         'email' => $anonymousUserEmail,
         'name' => $name,
@@ -64,7 +66,7 @@ test('non signed up user can purchase a content', function ()
         'provider' => 'flutterwave',
         'provider_id' => $transaction_id,
         'currency' => 'USD',
-        'amount' => 10,
+        'amount' => $total_amount,
         'payment_processor_fee' => bcdiv($fee_in_naira, $naira_to_dollar->value, 2),
         'payer_email' => $anonymousUserEmail,
         'payee_id' => $user->id,
@@ -87,8 +89,7 @@ test('non signed up user can purchase a content', function ()
     ]);
 });
 
-test('non signed up user can purchase a collection', function () 
-{
+test('non signed up user can purchase a collection', function () {
     $user = Models\User::factory()->create();
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
@@ -106,6 +107,7 @@ test('non signed up user can purchase a collection', function ()
     $content_price_in_naira = $price->amount * $naira_to_dollar->value;
     $amount_spent = $content_price_in_naira * 1.03;
     $fee_in_naira = bcmul($amount_spent, .015, 2);
+    $total_amount = bcdiv($amount_spent, $naira_to_dollar->value, 2);
 
     stub_request("https://api.flutterwave.com/v3/transactions/{$transaction_id}/verify", [
         'status' => 'success',
@@ -120,15 +122,13 @@ test('non signed up user can purchase a collection', function ()
     $request = [
         'items' => [
             [
-            'id' => $collection->id,
-            'type' => 'collection',
-            'price' => [
-                'amount' => 100,
-                'id' => $price->id,
-                'interval' => 'monthly',
-                'interval_amount' => 1,
-            ],
-        ]
+                'id' => $collection->id,
+                'type' => 'collection',
+                'price_id' => $price->id,
+                'price_amount' => 100,
+                'price_interval' => 'monthly',
+                'price_interval_amount' => 1
+            ]
         ],
         'email' => $anonymousUserEmail,
         'name' => $name,
@@ -147,7 +147,7 @@ test('non signed up user can purchase a collection', function ()
         'provider' => 'flutterwave',
         'provider_id' => $transaction_id,
         'currency' => 'USD',
-        'amount' => 100,
+        'amount' => $total_amount,
         // 'payment_processor_fee' => bcdiv($fee_in_naira, $naira_to_dollar->value, 2),
         'payer_email' => $anonymousUserEmail,
         'payee_id' => $user->id,
@@ -176,8 +176,7 @@ test('non signed up user can purchase a collection', function ()
     ]);
 });
 
-test('non signed up users can access anonymously purchased content asset', function ()
-{
+test('non signed up users can access anonymously purchased content asset', function () {
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
     $accessToken = Str::random(20);
@@ -196,20 +195,19 @@ test('non signed up users can access anonymously purchased content asset', funct
     ];
 
     $response = $this->json('GET', "/api/v1/contents/{$content->id}/assets", $request);
-        $response->assertStatus(200)
+    $response->assertStatus(200)
         ->assertJsonStructure(MockData\Content::generateGetAssetsResponse());
 });
 
-test('non signed in user can access anonymously purchased content via ancestor', function ()
-{
+test('non signed in user can access anonymously purchased content via ancestor', function () {
     $digiverse = Models\Collection::factory()
-    ->digiverse()
-    ->setPriceAmount(100)
-    ->create();
+        ->digiverse()
+        ->setPriceAmount(100)
+        ->create();
     $content = Models\Content::factory()
-    ->setDigiverse($digiverse)
-    ->setTags([Models\Tag::factory()->create()])
-    ->create();
+        ->setDigiverse($digiverse)
+        ->setTags([Models\Tag::factory()->create()])
+        ->create();
 
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
@@ -229,12 +227,10 @@ test('non signed in user can access anonymously purchased content via ancestor',
 
     $response = $this->json('GET', "/api/v1/contents/{$content->id}/assets", $request);
     $response->assertStatus(200)
-    ->assertJsonStructure(MockData\Content::generateGetAssetsResponse());
-
+        ->assertJsonStructure(MockData\Content::generateGetAssetsResponse());
 })->skip();
 
-test('non signed up user cannot access purchased content with invalid access token', function ()
-{
+test('non signed up user cannot access purchased content with invalid access token', function () {
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
     $accessToken = Str::random(20);
@@ -256,8 +252,7 @@ test('non signed up user cannot access purchased content with invalid access tok
     $response->assertStatus(400);
 });
 
-it('does not work if price does not match', function()
-{
+it('does not work if price does not match', function () {
     $user = Models\User::factory()->create();
     $anonymousUserEmail = 'charlesagate3@gmail.com';
     $name = 'John Doe';
@@ -274,6 +269,7 @@ it('does not work if price does not match', function()
     $content_price_in_naira = $price->amount * $naira_to_dollar->value;
     $amount_spent = $content_price_in_naira * 1.03;
     $fee_in_naira = bcmul($amount_spent, .015, 2);
+    $total_amount = bcdiv($amount_spent, $naira_to_dollar->value, 2);
 
     stub_request("https://api.flutterwave.com/v3/transactions/{$transaction_id}/verify", [
         'status' => 'success',
@@ -288,16 +284,14 @@ it('does not work if price does not match', function()
     $request = [
         'items' => [
             [
-            'id' => $content->id,
-            'type' => 'content',
-            'number_of_tickets' => 2,
-            'price' => [
-                'amount' => 10,
-                'id' => $price->id,
-                'interval' => 'one-off',
-                'interval_amount' => 1,
-            ],
-        ]
+                'id' => $content->id,
+                'type' => 'content',
+                'number_of_tickets' => 2,
+                'price_id' => $price->id,
+                'price_amount' => 10,
+                'price_interval' => 'one-off',
+                'price_interval_amount' => 1
+            ]
         ],
         'email' => $anonymousUserEmail,
         'name' => $name,
@@ -314,7 +308,7 @@ it('does not work if price does not match', function()
         'provider' => 'flutterwave',
         'provider_id' => $transaction_id,
         'currency' => 'USD',
-        'amount' => 10,
+        'amount' => $total_amount,
         'payment_processor_fee' => bcdiv($fee_in_naira, $naira_to_dollar->value, 2),
         'payer_email' => $anonymousUserEmail,
         'payee_id' => $user->id,

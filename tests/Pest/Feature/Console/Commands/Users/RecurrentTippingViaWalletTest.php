@@ -36,7 +36,7 @@ test('tipping works', function()
         'amount_in_flk' => $amount,
     ]);
     
-    $this->artisan('flok:tip-users-recurrently')->assertSuccessful();
+    $this->artisan('flok:tip-users-recurrently-with-wallet')->assertSuccessful();
    
     // Mail::assertSent(TippedMail::class);
 

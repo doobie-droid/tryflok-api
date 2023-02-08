@@ -176,7 +176,6 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::get('cart', 'UserController@getCartItems');
             Route::get('auth-otp', 'UserController@generateAuthOtp');
             Route::get('payout', 'UserController@getPayouts');
-            Route::patch('payout', 'UserController@cashoutPayout');
             Route::post('payment-account', 'UserController@addPaymentAccount');
             Route::get('payment-account', 'UserController@getPaymentAccount');
             Route::delete('payment-account', 'UserController@removePaymentAccount');

@@ -157,13 +157,13 @@ class FundWallet implements ShouldQueue
                         $custom_message = "You just got a gift of {$this->flk} Flok Cowries from {$this->funder_name} with the note '{$this->fund_note}'";
                     }
                 }
-                
                 NotifyTippingJob::dispatch([
                     'tipper' => $this->user,
                     'tippee' => $this->user,
                     'amount_in_flk' => $this->flk,
                     'wallet_transaction' => $walletTransaction,
-                    'custom_message' => $custom_message
+                    'custom_message' => $custom_message,
+                    'tipper_email'=>$this->user->email 
                 ]);
             }
         } catch (\Exception $exception) {

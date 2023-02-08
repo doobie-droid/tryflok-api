@@ -29,7 +29,7 @@ beforeEach(function () {
     ]);
 });
 
-test('podcast updates are made daily', function () {
+test('podcast updates are made hourly', function () {
     Mail::fake();
     $rssLink = 'https://anchor.fm/s/1f5c9468/podcast/rss';
     stub_request($rssLink, MockData\PodcastMigrate::getUpdatedPodcastContent());
@@ -69,7 +69,7 @@ test('podcast updates are made daily', function () {
         $this->assertDatabaseHas('podcasts', [
             'digiverse_id' => $this->digiverse->id,
             'rss_link'=>$rssLink,
-            'number_of_episodes'=>18,
+            'number_of_episodes'=>4,
             'most_recent_episode_date'=>strtotime('Sun, 06 Dec 2021 14:33:08 GMT')
         ]);
         $this->assertDatabaseHas('assetables', [

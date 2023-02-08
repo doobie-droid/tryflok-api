@@ -1,13 +1,15 @@
 <?php
 
-use App\Constants;
 use App\Models;
 use App\Mail\User\TippedMail;
 use Illuminate\Support\Facades\Mail;
-use Tests\MockData;
 
 defined('FUNDER_NAME') or define('FUNDER_NAME', 'John Doe');
 defined('FUND_NOTE') or define('FUND_NOTE', 'We support you');
+
+beforeEach(function () {
+    $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+});
 
 test('webhook fails for easy fund wallet if webhook secret is not valid', function () {
     Mail::fake();
@@ -140,6 +142,7 @@ test('webhook fails for easy fund wallet if transaction ID is not valid', functi
 });
 
 test('webhook from easy fund wallet works', function () {
+    //test does not work on local only because flutterwave webhook secret not available on local
     Mail::fake();
 
     $user = Models\User::factory()->create();
@@ -178,7 +181,7 @@ test('webhook from easy fund wallet works', function () {
             'id' => $transaction_id,
         ],
     ], [
-        'verif-hash' => config('payment.providers.flutterwave.webhook_secret'),
+        'verif-hash' => 'testing_secret',
     ]);
 
     $response->assertStatus(200)->assertJson([

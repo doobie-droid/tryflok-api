@@ -82,10 +82,11 @@ class AnonymousPurchase implements ShouldQueue
            } 
 
            $number_of_tickets = 1;
-           if (isset($item['number_of_tickets']) && $itemModel->type == 'live-video' || $itemModel->type == 'live-audio') {
+           if (isset($item['number_of_tickets']) && ($itemModel->type == 'live-video' || $itemModel->type == 'live-audio')) {
                 $number_of_tickets = $item['number_of_tickets'];
            } 
            //record payment on payment table
+           
            $payment = $itemModel->payments()->create([
                'payee_id' => $itemModel->owner->id,
                'amount' => $this->data['total_amount'],

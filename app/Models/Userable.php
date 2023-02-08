@@ -50,4 +50,14 @@ class Userable extends Model
     {
         return $this->hasOne(Subscription::class, 'userable_id')->where('status', 'active');
     }
+
+    public function content()
+    {
+        return $this->belongsTo(Content::class,'userable_id');
+    }
+
+    public function collection()
+    {
+        return $this->belongsTo(Collection::class, 'userable_id');
+    }
 }
