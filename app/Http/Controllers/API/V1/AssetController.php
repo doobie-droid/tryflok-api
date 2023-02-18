@@ -165,9 +165,10 @@ class AssetController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'files.*' => ['required', 'max:1048576', 'mimetypes:audio/ogg,audio/mpeg,audio/aac,audio/wav,audio/webm'], // 200MB
+                'files.*' => ['required', 'max:1048576', 'mimes:ogg,oga,spx,opus,mpga,mp2,mp2a,mp3,m2a,m3a,aac,wav,weba,webm'], // 200MB
             ]);
-
+            //The reason why so many file types are used is that the initial mimetype validator could not recognize aac file types so mimes were used and each of the mimetypes broken down into their respective file types
+            
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
