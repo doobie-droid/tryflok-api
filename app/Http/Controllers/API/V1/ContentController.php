@@ -366,8 +366,8 @@ class ContentController extends Controller
                 ]);
             }
 
-            if (!is_null($request->asset_id)) {
-                $oldAsset = $content->assets()->first();
+            $oldAsset = $content->assets()->first();
+            if (!is_null($request->asset_id) && $request->asset_id != $oldAsset->id ) {
                 $content->assets()->detach($oldAsset->id);
                 $oldAsset->resolutions()->delete();
                 $oldAsset->delete();

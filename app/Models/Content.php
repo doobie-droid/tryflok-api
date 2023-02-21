@@ -354,6 +354,10 @@ class Content extends Model
                 'liveBroadcasters' => function ($query) {
                     $query->with('broadcaster', 'broadcaster.profile_picture');
                 },
+            ])->with([
+                'assets'=>function($query){
+                    $query->select('assets.id');
+                }
             ]);
     }
 }
