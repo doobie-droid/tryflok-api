@@ -29,7 +29,7 @@ class CollectionController extends Controller
                 'price.interval' => ['required', 'string', 'in:one-off,monthly'],
                 'price.interval_amount' => ['required','min:1', 'max:1', 'numeric', 'integer'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'is_challenge' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
                 'max_subscribers' => ['sometimes', 'nullable', 'integer', 'min:0'],
             ]);
@@ -117,7 +117,7 @@ class CollectionController extends Controller
                 'price' => ['required'],
                 'price.amount' => ['required', 'min:0', 'numeric', 'max:10000'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -258,12 +258,12 @@ class CollectionController extends Controller
                 'trailer.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('video')],
                 'is_available' => ['sometimes', 'integer', 'min:0', 'max:1'],
                 'price' => ['sometimes', 'nullable'],
-                'price.id' => ['sometimes', 'exists:prices,id'],
+                'price.id' => ['sometimes', 'exists:prices,id,deleted_at,NULL'],
                 'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
                 'price.interval' => ['sometimes', 'string', 'in:one-off,monthly'],
                 'price.interval_amount' => ['sometimes', 'nullable', 'integer', 'size:1'],
                 'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id'],
+                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'tags.*.action' => ['required', 'string', 'in:add,remove'],
                 'max_subscribers' => ['sometimes', 'nullable', 'integer', 'min:0'],
             ]);
@@ -406,7 +406,7 @@ class CollectionController extends Controller
                 'price' => ['sometimes', 'nullable'],
                 'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
                 'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id'],
+                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'tags.*.action' => ['required', 'string', 'in:add,remove'],
             ]);
 
@@ -513,9 +513,9 @@ class CollectionController extends Controller
                 'order_by' => ['required', 'string', 'in:created_at,price,views,reviews'],
                 'order_direction' => ['required', 'string', 'in:asc,desc'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id'],
+                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -634,9 +634,9 @@ class CollectionController extends Controller
                 'types' => ['sometimes'],
                 'type.*' => ['required', 'string'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id'],
+                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -736,7 +736,7 @@ class CollectionController extends Controller
                 'order_by' => ['required', 'string', 'in:created_at,price,views,reviews'],
                 'order_direction' => ['required', 'string', 'in:asc,desc'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {

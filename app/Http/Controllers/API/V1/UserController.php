@@ -219,7 +219,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -264,7 +264,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -954,8 +954,8 @@ class UserController extends Controller
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
                 'amount_in_flk' => ['required', 'numeric', 'min:1', 'max:1000000'],
-                'id' => ['required', 'string', 'exists:users,id'],
-                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
+                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'originating_client_source' => ['sometimes', 'nullable', 'string', 'in:web,ios,android'],
                 'originating_currency' => ['sometimes', 'nullable', 'string'],
                 'tip_frequency' => ['sometimes', 'nullable', 'string', 'in:one-off,daily,weekly,monthly'],
@@ -1160,7 +1160,7 @@ class UserController extends Controller
     {
         try{
             $validator = Validator::make($request->all(), [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'provider' => ['required', 'string', 'in:flutterwave,stripe'],
                 'provider_response' => ['required'],
@@ -1168,7 +1168,7 @@ class UserController extends Controller
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
                 'expected_flk_amount' => ['required', 'integer', 'min:1'],
-                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id'],
+                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'originating_client_source' => ['sometimes', 'nullable', 'string', 'in:web,ios,android'],
                 'originating_currency' => ['sometimes', 'nullable', 'string'],
                 'tip_frequency' => ['sometimes', 'nullable', 'string', 'in:one-off,daily,weekly,monthly'],
@@ -1256,7 +1256,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'name' => ['sometimes', 'nullable', 'string'],
             ]);
@@ -1286,7 +1286,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'email' => ['required', 'string', 'email', 'max:255'],
             ]);
 
@@ -1347,7 +1347,7 @@ class UserController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:users,id'],
+                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'email' => ['sometimes', 'string', 'email', 'max:255', 'exists:user_tips,tipper_email'],
             ]);
 

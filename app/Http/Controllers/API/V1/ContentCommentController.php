@@ -20,7 +20,7 @@ class ContentCommentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id'],
+                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'comment' => ['required', 'string'],
             ]);
 
@@ -70,7 +70,7 @@ class ContentCommentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $comment_id]), [
-                'id' => ['required', 'string', 'exists:content_comments,id'],
+                'id' => ['required', 'string', 'exists:content_comments,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -99,7 +99,7 @@ class ContentCommentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $comment_id]), [
-                'id' => ['required', 'string', 'exists:content_comments,id'],
+                'id' => ['required', 'string', 'exists:content_comments,id,deleted_at,NULL'],
                 'comment' => ['required', 'string'],
             ]);
 
@@ -132,7 +132,7 @@ class ContentCommentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $comment_id]), [
-                'id' => ['required', 'string', 'exists:content_comments,id'],
+                'id' => ['required', 'string', 'exists:content_comments,id,deleted_at,NULL'],
                 'comment' => ['required', 'string'],
             ]);
 
@@ -182,7 +182,7 @@ class ContentCommentController extends Controller
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $comment_comment_id]), [
-                'id' => ['required', 'string', 'exists:content_comment_comments,id'],
+                'id' => ['required', 'string', 'exists:content_comment_comments,id,deleted_at,NULL'],
                 'comment' => ['required', 'string'],
             ]);
 

@@ -52,12 +52,12 @@ class ContentController extends Controller
             $validator = Validator::make($request->all(), [
                 'title' => ['required', 'string', 'max: 200'],
                 'description' => ['required', 'string'],
-                'digiverse_id' => ['required', 'exists:collections,id'],
+                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
                 'cover.asset_id' => ['required_if:type,pdf,audio,video,newsletter', 'string', 'exists:assets,id', new AssetTypeRule('image')],
                 'price' => ['required'],
                 'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'live_provider' => ['required_if:type,live-video,live-audio', 'string', 'in:youtube,agora'],
                 'type' => ['required', 'string', 'in:pdf,audio,video,newsletter,live-audio,live-video'],
                 'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'nullable', 'exists:assets,id', new AssetTypeRule($request->type)],
@@ -70,7 +70,7 @@ class ContentController extends Controller
                 'loser_share' => ['required_if:is_challenge,1', 'integer', 'max:50', 'min:0'],
                 'winner_share' => ['required_if:is_challenge,1', 'integer', 'max:100', 'min:45', 'gte:loser_share', new SumCheckRule(['moderator_share', 'loser_share'], 100)],
                 'contestants' => ['required_if:is_challenge,1', 'size:2'],
-                'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id', "not_in:{$request->user()->id}"],
+                'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id,deleted_at,NULL', "not_in:{$request->user()->id}"],
                 'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
                 'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
 
@@ -298,7 +298,7 @@ class ContentController extends Controller
                 'price' => ['sometimes', 'nullable'],
                 'price.amount' => ['sometimes', 'nullable', 'min:0', 'numeric', 'max:1000'],
                 'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id'],
+                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'tags.*.action' => ['required', 'string', 'in:add,remove'],
                 'is_available' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
                 'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
@@ -772,9 +772,9 @@ class ContentController extends Controller
                 'types' => ['sometimes'],
                 'type.*' => ['required', 'string'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id'],
+                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'active_live_content' => ['sometimes', 'in:true,false'],
                 'challenge_only' => ['sometimes', 'in:true,false'],
             ]);
@@ -915,9 +915,9 @@ class ContentController extends Controller
                 'types' => ['sometimes'],
                 'type.*' => ['required', 'string'],
                 'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id'],
+                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
                 'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id'],
+                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'active_live_content' => ['sometimes', 'in:true,false'],
                 'challenge_only' => ['sometimes', 'in:true,false'],
             ]);
@@ -1734,7 +1734,7 @@ class ContentController extends Controller
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
                 'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'contestant' => ['required', 'string', 'exists:users,id'],
+                'contestant' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1836,7 +1836,7 @@ class ContentController extends Controller
                 'urls' => ['required'],
                 'urls.*.url' => ['required', 'string', new YouTubeUrl],
                 'urls.*.price_in_dollars' => ['required', 'numeric', 'min:0', 'max:10000'],
-                'digiverse_id' => ['required', 'exists:collections,id'],
+                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
@@ -1870,7 +1870,7 @@ class ContentController extends Controller
         try {
             $validator = Validator::make($request->all(), [
                 'rssLink' => ['required'],
-                'digiverse_id' => ['required', 'exists:collections,id'],
+                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
             ]);
 
             if ($validator->fails()) {
