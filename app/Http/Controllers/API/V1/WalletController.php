@@ -230,7 +230,7 @@ class WalletController extends Controller
             // create a payout for the user
             $amount_to_withdraw_in_dollars = bcdiv($total_amount_in_flk, 100, 6);
             $request->user()->payouts()->create([
-                'amount' => bcmul($amount_to_withdraw_in_dollars, 1 - Constants::WALLET_WITHDRAWAL_CHARGE),
+                'amount' => bcmul($amount_to_withdraw_in_dollars, 1 - Constants::WALLET_WITHDRAWAL_CHARGE, 6),
                 'generated_from' => 'wallet'
             ]);
 
