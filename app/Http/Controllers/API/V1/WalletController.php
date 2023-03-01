@@ -38,7 +38,7 @@ class WalletController extends Controller
                 'fund_type' => ['sometimes', 'string', 'in:tip,self'],
                 'funder_name' => ['sometimes', 'nullable', 'string'],
                 'fund_note' => ['sometimes', 'nullable', 'string', 'max: 300'],
-                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id'],
+                'originating_content_id' => ['sometimes', 'nullable', 'string', 'exists:contents,id,deleted_at,NULL'],
                 'originating_client_source' => ['sometimes', 'nullable', 'string', 'in:web,ios,android'],
                 'originating_currency' => ['sometimes', 'nullable', 'string']
             ]);
@@ -250,7 +250,7 @@ class WalletController extends Controller
                 'items.*.type' => ['required', 'string', 'in:collection,content'],
                 'items.*.price' => ['required'],
                 'items.*.price.amount' => ['required', 'numeric', 'min:0'],
-                'items.*.price.id' => ['required', 'string','exists:prices,id'],
+                'items.*.price.id' => ['required', 'string', 'exists:prices,id,deleted_at,NULL'],
                 'items.*.price.interval' => ['required', 'string', 'in:monthly,one-off'],
                 'items.*.price.interval_amount' => ['required','min:1', 'max:1', 'numeric', 'integer'],
                 'items.*.originating_client_source' => ['sometimes', 'nullable', 'string', 'in:web,ios,android'],

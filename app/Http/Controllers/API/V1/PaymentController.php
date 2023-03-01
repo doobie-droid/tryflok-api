@@ -204,7 +204,7 @@ class PaymentController extends Controller
                 'provider' => ['required', 'string', 'in:flutterwave,paystack,stripe'],
                 'provider_response' => ['required'],
                 'user' => ['required'],
-                'user.public_id' => ['required', 'string', 'exists:users,public_id'],
+                'user.public_id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
                 'items' => ['required'],
                 'items.*.public_id' => ['required', 'string' ],
                 'items.*.type' => ['required', 'string', 'in:collection,content'],
