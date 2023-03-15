@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\Uuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class Payout extends Model
 {
@@ -79,6 +80,7 @@ class Payout extends Model
 
     public function resetCashoutAttempt()
     {
+        Log::info("Resetting cashout attempt for payout");
         $this->handler = null;
         $this->save();
     }

@@ -6,6 +6,7 @@ use App\Services\API;
 use GuzzleHttp\ClientException;
 use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
+use Illuminate\Support\Facades\Log;
 
 class Main extends API
 {
@@ -37,6 +38,7 @@ class Main extends API
         'currency' => 'usd',
         'destination' => $transferData->identifier,
         ]);
+        Log::info('stripe transfer response loading');
         return $response;
     }
 

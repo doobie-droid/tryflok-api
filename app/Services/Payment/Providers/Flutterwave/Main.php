@@ -7,6 +7,7 @@ use GuzzleHttp\ClientException;
 use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
 use App\Models\Configuration;
+use Illuminate\Support\Facades\Log;
 
 use App\Services\API;
 
@@ -74,7 +75,7 @@ class Main extends API
         if (in_array($transferData->country_code, $need_branch_code)) {
             $neededData['destination_branch_code'] = $transferData->branch_code;
         }
-
+        Log::info('Flutterwave transfer response loading');
         return $this->_post('v3/transfers', $neededData);
     }
 

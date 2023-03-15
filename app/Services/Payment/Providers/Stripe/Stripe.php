@@ -5,6 +5,7 @@ namespace App\Services\Payment\Providers\Stripe;
 use App\Models\PaymentAccount;
 use App\Services\Payment\Providers\Stripe\Main;
 use App\Services\Payment\Providers\Stripe\Test;
+use Illuminate\Support\Facades\Log;
 
 class Stripe
 {
@@ -26,6 +27,7 @@ class Stripe
 
     public function transferFundsToRecipient(PaymentAccount $transferData, float $amount): \stdClass
     {
+        Log::info('Transfering funds to recipient with stripe api');
         return $this->driver->transferFundsToRecipient($transferData, $amount);
     }
 
