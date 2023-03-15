@@ -113,11 +113,11 @@ class CashoutPayout implements ShouldQueue
 
         switch ($provider) {
             case 'flutterwave':
-                Log::info('Creating payment provider instance for ' . $provider);
+                Log::info('Creating payment provider instance for  flutterwave');
                 $providerInstance = new Flutterwave;
                 break;
             case 'stripe':
-                Log::info('Creating payment provider instance for ' . $provider);
+                Log::info('Creating payment provider instance for stripe');
                 $providerInstance = new Stripe;
                 break;
             default:
