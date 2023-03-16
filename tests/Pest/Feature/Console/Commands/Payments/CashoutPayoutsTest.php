@@ -76,3 +76,74 @@ test('no payment account notification works correctly', function()
         $this->assertEquals(3, $payout->refresh()->cashout_attempts);
 
 });
+
+test('cashouts payouts works for flutterwave', function()
+{
+        $user = Models\User::factory()->create();
+        $payment_account = Models\PaymentAccount::factory()
+        ->create([
+            'user_id' => $user->id,
+        ]);
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create();
+        
+        stub_request("https://api.flutterwave.com/v3/transfers", [
+            'status' => 'success',
+            'data' =>
+                [
+                    'id' => 396930,
+                    'account_number' => '02172451124',
+                    'bank_name' => 'N/A',
+                    'bank_code' => '058',
+                    'fullname' => 'N/A',
+                    'created_at' => '2023-03-15T15:08:17.000Z',
+                    'currency' => 'NGN',
+                    'amount' => 2073,
+                    'fee' => 10.75,
+                    'status' => 'SUCCESS',
+                    'reference' => '6411df3c80b2620230315-160740',
+                    'meta' => NULL,
+                    'requires_approval' => 0,
+                    'is_approved' => 1,
+                ],
+        ]);
+        $this->artisan('flok:cashout-payouts')->assertSuccessful();
+        $payout = Models\Payout::where('id', $payout->id)->first();
+        $this->assertEquals($payout->claimed, 1);
+});
+
+test('cashouts payouts works for stripe', function()
+{
+        $user = Models\User::factory()->create();
+        $payment_account = Models\PaymentAccount::factory()
+        ->create([
+            'user_id' => $user->id,
+            'provider' => 'stripe',
+        ]);
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create();
+        
+        stub_request("https://api.stripe.com/v1/transfers", [
+            'destination' => '02172451124',
+            'status' => 'success',
+            'id' => 396930,
+            'account_number' => '02172451124',
+            'bank_name' => 'N/A',
+            'bank_code' => '058',
+            'fullname' => 'N/A',
+            'created_at' => '2023-03-15T15:08:17.000Z',
+            'currency' => 'USD',
+            'amount' => 2073,
+            'fee' => 10.75,
+            'status' => 'SUCCESS',
+            'reference' => '6411df3c80b2620230315-160740',
+            'meta' => NULL,
+            'requires_approval' => 0,
+            'is_approved' => 1,
+        ]);
+        $this->artisan('flok:cashout-payouts')->assertSuccessful();
+        $payout = Models\Payout::where('id', $payout->id)->first();
+        $this->assertEquals($payout->claimed, 1);
+});

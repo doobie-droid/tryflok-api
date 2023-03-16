@@ -43,6 +43,7 @@ class CashoutPayout implements ShouldQueue
             $this->payout->increasePayoutCashoutAttempts();
             $this->payment_account = $this->payout->user->paymentAccounts()->first();
             if (is_null($this->payment_account)) {
+                Log::error('' . $this->payout->user->id . ' has no payment account and so payment failed');
                 if ($this->payout->failedNotificationNotSent(12)) {
                     $this->sendNoPaymentAccountNotification();
                 }
@@ -57,8 +58,10 @@ class CashoutPayout implements ShouldQueue
                 case 'flutterwave':
                     if ($resp->status === 'success') {
                         $this->payout->markAsCompleted($resp->data->id);
+                        Log::info('Payout completed successfully via flutterwave');
                         $this->sendPayoutSuccessfulNotification();
                     } else {
+                        Log::error(' transaction was not successful with flutterwave for ' . $this->payout->user->id );
                         $this->payout->resetCashoutAttempt();
                     }
                     break;
@@ -66,15 +69,19 @@ class CashoutPayout implements ShouldQueue
                     if (isset($resp->destination) &&
                         $resp->destination === $this->payment_account->identifier
                     ) {
+                        Log::info('Payout completed successfully via stripe');
                         $this->payout->markAsCompleted($resp->id);
                         $this->sendPayoutSuccessfulNotification();
                     } else {
+                        Log::error(' transaction was not successful with stripe for ' . $this->payout->user->id );
                         $this->payout->resetCashoutAttempt();
                     }
                     break;
             }
+            Log::info(' cashout transaction ended');
             DB::commit();
         } catch (\Exception $exception) {
+            Log::error('Job Error located',$exception);
             DB::rollBack();
             throw $exception;
         }
@@ -106,12 +113,15 @@ class CashoutPayout implements ShouldQueue
 
         switch ($provider) {
             case 'flutterwave':
+                Log::info('Creating payment provider instance for  flutterwave');
                 $providerInstance = new Flutterwave;
                 break;
             case 'stripe':
+                Log::info('Creating payment provider instance for stripe');
                 $providerInstance = new Stripe;
                 break;
             default:
+                Log::error('We do not support said provider ' . $provider);
                 throw new InvalidArgumentException(sprintf(
                     'The provider is not supported for payouts',
                     $provider

@@ -9,6 +9,7 @@ use App\Services\Payment\Providers\Flutterwave\API;
 use Illuminate\Contracts\Foundation\App;
 use  App\Services\Payment\Providers\Flutterwave\Main;
 use  App\Services\Payment\Providers\Flutterwave\Test;
+use Illuminate\Support\Facades\Log;
 
 class Flutterwave
 {
@@ -50,6 +51,7 @@ class Flutterwave
 
     public function transferFundsToRecipient(PaymentAccount $transferData, float $amount): \stdClass
     {
+        Log::info('Transfering funds to recipient with Flutterwave API');
         return $this->driver->transferFundsToRecipient($transferData, $amount);
     }
 

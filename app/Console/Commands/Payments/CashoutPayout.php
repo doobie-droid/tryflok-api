@@ -6,6 +6,7 @@ use App\Jobs\Payment\CashoutPayout as CashoutPayoutJob;
 use App\Models\Payout;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CashoutPayout extends Command
 {
@@ -40,6 +41,7 @@ class CashoutPayout extends Command
      */
     public function handle()
     {
+        Log::info("CashoutPayouts command started");
         DB::beginTransaction();
         try {
             Payout::where('claimed', 0)
@@ -55,13 +57,16 @@ class CashoutPayout extends Command
                 ->where('cashout_attempts', '<=', 5)
                 ->chunk(100000, function ($payouts) {
                     foreach ($payouts as $payout) {
+                        Log::info("Payout under consideration");
                         $payout->last_payment_request = now();
                         $payout->save();
                         CashoutPayoutJob::dispatch($payout);
                     }
                 });
             DB::commit();
+            Log::info("CashoutPayouts command ended");
         } catch (\Exception $exception) {
+            Log::error('Payments could not be effected: ',$exception);
             DB::rollBack();
             throw $exception;
         }

@@ -192,7 +192,7 @@ test('user with at least one published content in a collection under a published
             'amount_in_flk' => 100,
         ];        
         $amount_in_dollars = bcdiv($request['amount_in_flk'], 100, 6);
-        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05);
+        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05, 6);
         $response = $this->json('PATCH', "/api/v1/account/withdraw-from-wallet", $request);
         $response->assertStatus(202);
         $this->assertDatabaseHas('payouts', [
@@ -220,7 +220,7 @@ test('user with at least one published content in a digiverse can withdraw', fun
             'amount_in_flk' => 100,
         ];        
         $amount_in_dollars = bcdiv($request['amount_in_flk'], 100, 6);
-        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05);
+        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05, 6);
         $response = $this->json('PATCH', "/api/v1/account/withdraw-from-wallet", $request);
         $response->assertStatus(202);
         $this->assertDatabaseHas('payouts', [
@@ -283,7 +283,7 @@ test('user with a payout more than 24 hours ago can withdraw', function()
             'amount_in_flk' => 100,
         ];        
         $amount_in_dollars = bcdiv($request['amount_in_flk'], 100, 6);
-        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05);
+        $amount_to_withdraw_in_dollars = bcmul($amount_in_dollars, 1 - 0.05, 6);
         $response = $this->json('PATCH', "/api/v1/account/withdraw-from-wallet", $request);
         $response->assertStatus(202);
         $this->assertDatabaseHas('payouts', [
