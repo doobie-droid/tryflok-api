@@ -5,7 +5,7 @@ namespace App\Services\MessageChannels\WhatsApp;
 use App\Services\API;
 
 
-class WhatsAppClient extends API
+class Client extends API
 {
     public $version;
     public $phone_id;
@@ -22,18 +22,16 @@ class WhatsAppClient extends API
         return 'https://graph.facebook.com/';
     }
 
-    public function sendMessageToUser(string $phone_number)
+    public function sendMessageToUser(string $phone_number, string $body)
     {
+
+
         $payload = [
             "messaging_product" => "whatsapp",
-            "recipient_type" => "individual",
             "to" => $phone_number,
-            "type" => "template",
-            "template" => [
-                "name" => "hello_world",
-                "language" => [
-                    "code" => "en_US"
-                ],
+            "text" => [
+                "body" => $body,
+
             ]
         ];
 

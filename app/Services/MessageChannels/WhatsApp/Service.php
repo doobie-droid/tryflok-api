@@ -3,29 +3,29 @@
 namespace App\Services\MessageChannels\WhatsApp;
 
 use App\Services\MessageChannels\MessageChannelsInterface;
-use App\Services\MessageChannels\WhatsApp\WhatsAppClient;
-use App\Services\MessageChannels\WhatsApp\WhatsAppTestClient;
+use App\Services\MessageChannels\WhatsApp\Client;
+use App\Services\MessageChannels\WhatsApp\TestClient;
 
 
 
-abstract class WhatsAppService implements MessageChannelsInterface
+class Service implements MessageChannelsInterface
 {
 
     protected $driver;
 
     public function __construct()
     {
-        $this->driver = new WhatsAppClient;
+        $this->driver = new Client;
         // if (config('app.env') == 'testing') {
-        //     $this->driver = new WhatsAppTestClient;
+        //     $this->driver = new TestClient;
         // } else {
-        //     $this->driver = new WhatsAppClient;
+        //     $this->driver = new Client;
         // }
     }
 
-    public function sendMessageToUser(string $phoneNumber)
+    public function sendMessageToUser(string $phone_number, string $body)
     {
-        return $this->driver->sendMessageToUser($phoneNumber);
+        return $this->driver->sendMessageToUser($phone_number, $body);
     }
     public function addUserToChannel()
     {

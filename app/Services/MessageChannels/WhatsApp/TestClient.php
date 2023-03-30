@@ -6,7 +6,7 @@ namespace App\Services\MessageChannels\WhatsApp;
 use Illuminate\Support\Facades\Cache;
 
 
-class WhatsAppTestClient
+class TestClient
 {
     protected $base_url;
 
