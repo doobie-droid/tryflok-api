@@ -14,7 +14,14 @@ class CreateMessageChannelMemberSubscriptionsTable extends Migration
     public function up()
     {
         Schema::create('message_channel_member_subscriptions', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('message_channel_id');
+            $table->foreignUuid('user_id');
+            $table->foreignUuid('price_id'); // check if the price is still a subscription model
+            $table->string('status')->default('active'); // active, disabled
+            $table->boolean('auto_renew')->default(1);
+            $table->dateTime('start');
+            $table->dateTime('end');
             $table->timestamps();
         });
     }

@@ -14,7 +14,14 @@ class CreateMessageChannelMembersTable extends Migration
     public function up()
     {
         Schema::create('message_channel_members', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('message_channel_id');
+            $table->foreignUuid('user_id');
+            $table->string('phone');
+            $table->string('name');
+            $table->string('email');
+            $table->boolean('is_admin')->default(0);
+            $table->softDeletes();
             $table->timestamps();
         });
     }
