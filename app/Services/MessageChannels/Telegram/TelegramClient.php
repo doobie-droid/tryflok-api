@@ -19,7 +19,12 @@ class TelegramClient extends API
 
     public function baseUrl(): string
     {
-        return "https://api.telegram.org/bot{$this->bot_token}/";
+        return "https://api.telegram.org/bot{$this->bot_token}/";   
+    }
+
+    public function getUpdates()
+    {
+        return $this->_post('getUpdates');
     }
 
     public function sendMessage(string $chat_id, string $text): \stdClass
@@ -40,14 +45,14 @@ class TelegramClient extends API
         return $this->_post('setChatDescription', $data);
     }
 
-    public function addChatMember(string $chat_id, string $user_id): \stdClass
-    {
-        $data = [
-            'chat_id' => $chat_id,
-            'user_id' => $user_id,
-        ];
-        return $this->_post('addChatMember', $data);
-    }
+    // public function addChatMember(string $chat_id, string $user_id): \stdClass
+    // {
+    //     $data = [
+    //         'chat_id' => $chat_id,
+    //         'user_id' => $user_id,
+    //     ];
+    //     return $this->_post('addChatMember', $data);
+    // }
 
     public function kickChatMember(string $chat_id, string $user_id): \stdClass
     {
