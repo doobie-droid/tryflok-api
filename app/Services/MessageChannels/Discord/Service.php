@@ -3,8 +3,8 @@
 namespace App\Services\MessageChannels\Discord;
 
 use App\Services\MessageChannels\MessageChannelsInterface;
-use App\Services\MessageChannels\Discord\Client;
-use App\Services\MessageChannels\Discord\TestClient;
+use App\Services\MessageChannels\Discord\Client as Discord;
+use App\Services\MessageChannels\Discord\TestClient as Test;
 
 
 
@@ -15,11 +15,11 @@ class Service implements MessageChannelsInterface
 
     public function __construct()
     {
-        $this->driver = new Client;
+        $this->driver = new Discord;
         // if (config('app.env') == 'testing') {
-        //     $this->driver = new TestClient;
+        //     $this->driver = new Discord;
         // } else {
-        //     $this->driver = new Client;
+        //     $this->driver = new Test;
         // }
     }
 
