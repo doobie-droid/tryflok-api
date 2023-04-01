@@ -15,7 +15,7 @@ class TestClient
         $this->base_url = 'https://discord.com/api/';
     }
 
-    public function sendMessage(string $channel_id, string $text): \stdClass
+    public function sendMessageToChannel(string $channel_id, string $text): \stdClass
     {
         $key = "{$this->base_url}channels/{$channel_id}/messages";
 

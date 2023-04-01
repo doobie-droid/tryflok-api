@@ -21,7 +21,7 @@ class Client extends API
         return "https://discord.com/api/";
     }
 
-    public function sendMessage(string $channel_id, string $text): \stdClass
+    public function sendMessageToChannel(string $channel_id, string $text): \stdClass
     {
         $data = [
             "content" => $text
