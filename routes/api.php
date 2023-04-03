@@ -200,6 +200,7 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::post('/imports', 'MessageChannelController@importMembersToChannel')->name('import-members-to-channel');
             Route::post('/messages', 'MessageChannelController@sendMessage')->name('send-message-to-channel');
             Route::post('/invite-link', 'MessageChannelController@createChatInviteLink')->name('create-chat-invite-link');
+            Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
         });
 
         Route::group(['prefix' => 'tags'], function () {

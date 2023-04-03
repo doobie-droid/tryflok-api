@@ -15,11 +15,12 @@ class CreateMessageChannelsTable extends Migration
     {
         Schema::create('message_channels', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->string('group/channel_id');
+            $table->string('group_channel_id');
             $table->string('group_name');
             $table->foreignUuid('user_id');
             $table->string('provider');
             $table->string('type')->default('group');
+            $table->foreignUuid('price_id');
             $table->softDeletes();
             $table->timestamps();
         });

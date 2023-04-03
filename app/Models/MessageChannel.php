@@ -41,4 +41,8 @@ class MessageChannel extends Model
         return $this->belongsToMany(User::class, 'message_channel_member_subscriptions', 'message_channel_id', 'user_id');
     }
 
+    public function members()
+    {
+        return $this->hasMany(MessageChannelMember::class, 'message_channel_id');
+    }
 }
