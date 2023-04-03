@@ -87,7 +87,7 @@ class MessageChannelSubscription implements ShouldQueue
             'message_channel_id' => $data['message_channel']->id,
             'channel_user_id' => $data['channel_user_id'],
             'flok_user_id' => $flok_user_id,
-            'price_id' => $data['amount_in_dollars'],
+            'price' => $data['amount_in_dollars'],
             'provider' => $data['provider'],
             'email' => $data['email'],
             'start' => $start,

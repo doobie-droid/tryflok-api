@@ -15,6 +15,58 @@ use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 
 class MessageChannelController extends Controller
 {   
+    public function createMessageChannel(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'group_name' => ['required', 'string'],
+                'provider' => ['required', 'string', 'in:telegram,discord,whatsapp'],
+                'type' => ['required', 'string', 'in:group,channel'],
+                'price' => ['required', 'numeric', 'min:0'],
+                'currency' => ['sometimes', 'nullable', 'string'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $user = $request->user();
+            //retrieve group ID if provider is telegram
+            $group_name = strtolower($request->group_name);
+            $group_id = '';
+            if ($request->provider == 'telegram') {
+                $telegram = new Telegram;
+                $resp = $telegram->getUpdates();
+                if ($resp->ok == true && is_null($resp->result))
+                {   
+                    return $this->respondBadRequest('Could not retrieve channel ID, make sure you send a message to the channel'); 
+                }
+
+                foreach ($resp->result as $results) {
+                    if (strtolower($results->message->chat->title) == $group_name) {
+                       $group_id = $results->message->chat->id;
+                       break;
+                    }
+                }
+            }
+            $messageChannel = Models\MessageChannel::where('group_channel_id', $group_id)->first();
+            if (is_null($messageChannel)) {
+                $messageChannel = Models\MessageChannel::create([
+                    'group_channel_id' => $group_id,
+                    'group_name' => $request->group_name,
+                    'user_id' => $user->id,
+                    'provider' => $request->provider,
+                    'price' => $request->price,
+                    'currency' => $request->currency,
+                    'type' => $request->type,
+                ]);
+            }
+            return $this->respondWithSuccess('Channel creation was successful');
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
     public function subscribeToChannel(Request $request)
     {
         try {

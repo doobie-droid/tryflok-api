@@ -268,6 +268,10 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::delete('{id}', 'CollectionController@delete');
         });
 
+        Route::group(['prefix' => 'message-channels'], function () {
+            Route::post('/', 'MessageChannelController@createMessageChannel')->name('create-message-channel');
+        });
+
         Route::group(['prefix' => 'collections'], function () {
             Route::post('/', 'CollectionController@createCollection');
             Route::patch('{id}', 'CollectionController@updateCollection');

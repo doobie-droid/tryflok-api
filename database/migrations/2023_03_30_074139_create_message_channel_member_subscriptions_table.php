@@ -18,7 +18,8 @@ class CreateMessageChannelMemberSubscriptionsTable extends Migration
             $table->foreignUuid('message_channel_id');
             $table->string('channel_user_id');
             $table->foreignUuid('flok_user_id')->nullable();
-            $table->foreignUuid('price_id');
+            $table->unsignedDecimal('price');
+            $table->string('currency')->default('USD');
             $table->string('card_token')->nullable();
             $table->string('customer_id')->nullable();
             $table->string('provider');
