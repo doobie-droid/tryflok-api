@@ -28,6 +28,8 @@ class Kernel extends ConsoleKernel
         Commands\Contents\MigrateNewPodcastAudio::class,
         Commands\Users\TipUsersRecurrently::class,
         Commands\Users\TipUsersRecurrentlyWithWallet::class,
+        Commands\MessageChannels\AddMembersToChannel::class,
+        Commands\MessageChannels\RemoveMembersFromChannel::class,
         // Commands\Users\CreatorsMonthlyValidation::class,
         // Commands\Users\CreatorsYearlyValidation::class,
         // Commands\Users\CreatorsQuarterlyValidation::class,
@@ -56,6 +58,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('flok:migrate-new-podcast-audio')->hourly();
         $schedule->command('flok:tip-users-recurrently')->hourly();
         $schedule->command('flok:tip-users-recurrently-with-wallet')->hourly();
+        // $schedule->command('flok:add-members-to-channel')->everyTwoMinutes();
+        // $schedule->command('flok:remove-members-from-channel')->everyTwoMinutes();
         // $schedule->command('flok:send-monthly-validation-emails')->lastDayOfMonth('15:00');
         // $schedule->command('flok:send-yearly-validation-emails')->yearlyOn(12, 31, '15:00');
         // $schedule->command('flok:send-quarterly-validation-emails')->cron('0 0 30 3,6,9,12 *');

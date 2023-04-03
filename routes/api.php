@@ -201,6 +201,15 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::get('/exports', 'UserController@exportExternalCommunity')->name('export-external-community');
         });
 
+        Route::group(['prefix' => 'message-channels'], function () {
+            // Route::post('/', 'MessageChannelController@addMemberToChannel')->name('add-member-to-channel');
+            Route::delete('/', 'MessageChannelController@removeMemberFromChannel')->name('remove-member-to-channel');
+            Route::post('/imports', 'MessageChannelController@importMembersToChannel')->name('import-members-to-channel');
+            Route::post('/messages', 'MessageChannelController@sendMessage')->name('send-message-to-channel');
+            Route::post('/invite-link', 'MessageChannelController@createChatInviteLink')->name('create-chat-invite-link');
+            Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
+        });
+
         Route::group(['prefix' => 'tags'], function () {
             Route::post('/', 'TagController@create')->name('create-tag');
             Route::delete('{id}', 'TagController@delete')->name('delete-tag');
