@@ -44,7 +44,7 @@ class RemoveMembersFromChannel implements ShouldQueue
                 ->where('channel_user_id', $channelMemberSubscription->channel_user_id)
                 ->first();
 
-                if ($channelMemberSubscription->end > now()) {
+                if ($channelMemberSubscription->end <= now()->subMonth()) {
                     switch ($channel->provider) {
                         case 'telegram':
                             $telegram = new Telegram;

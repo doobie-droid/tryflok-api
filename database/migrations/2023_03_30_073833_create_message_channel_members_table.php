@@ -17,6 +17,7 @@ class CreateMessageChannelMembersTable extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('message_channel_id');
             $table->string('channel_user_id');
+            $table->foreignUuid('flok_user_id')->nullable();
             $table->string('phone');
             $table->string('name');
             $table->string('email');

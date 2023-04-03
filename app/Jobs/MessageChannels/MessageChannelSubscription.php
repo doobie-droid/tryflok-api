@@ -36,6 +36,10 @@ class MessageChannelSubscription implements ShouldQueue
      */
     public function handle()
     {
+        $flok_user_id = '';
+        if ($this->data['provider'] == 'wallet') {
+            $flok_user_id = $data['flok_user']->id;
+        }
         $payment = Models\Payment::create([
             'payee_id' => $this->data['message_channel']->user_id,
             'amount' => $this->data['amount'],
@@ -47,12 +51,13 @@ class MessageChannelSubscription implements ShouldQueue
             'paymentable_type' => 'message_channel'
         ]);
 
+        $amount = $this->data['amount'];
         $platform_charge = Constants::NORMAL_CREATOR_CHARGE;
            if ($this->data['message_channel']->owner->user_charge_type === 'non-profit') {
                $platform_charge = Constants::NON_PROFIT_CREATOR_CHARGE;
            }
-           $platform_share = bcmul($net_amount, $platform_charge, 6);
-           $creator_share = bcmul($net_amount, 1 - $platform_charge, 6);
+           $platform_share = bcmul($amount, $platform_charge, 6);
+           $creator_share = bcmul($amount, 1 - $platform_charge, 6);
                $benefactorUser = Models\Revenue::create([
                    'user_id' => $this->data['message_channel']->user_id,
                    'revenueable_type' => 'message_channel',
@@ -68,6 +73,7 @@ class MessageChannelSubscription implements ShouldQueue
         $channel_member = Models\MessageChannelMember::create([
             'message_channel_id' => $data['message_channel']->id,
             'channel_user_id' => $data['channel_user_id'],
+            'flok_user_id' => $flok_user_id,
             'phone' => $data['phone_number'],
             'name' => $data['name'],
             'email' => $data['email'],
@@ -80,10 +86,22 @@ class MessageChannelSubscription implements ShouldQueue
         $channel_subscription = Models\MessageChannelMemberSubscription::create([
             'message_channel_id' => $data['message_channel']->id,
             'channel_user_id' => $data['channel_user_id'],
+            'flok_user_id' => $flok_user_id,
             'price_id' => $data['amount_in_dollars'],
+            'provider' => $data['provider'],
+            'email' => $data['email'],
             'start' => $start,
             'end' => $end,
         ]);
+
+        if($data['auto_renew'] == 'yes') {
+            $channel_subscription->card_token = $data['card_token'];
+            $channel_subscription->customer_id = $data['customer_id'];
+            $channel_subscription->auto_renew = 1;
+            $channel_subscription->save();
+        }
+
+        //TODO:: send email with join link
     }
 
     public function failed(\Throwable $exception)

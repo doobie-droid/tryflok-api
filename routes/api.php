@@ -114,6 +114,10 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
         Route::post('/', 'AssetController@uploadFile');
         Route::post('/nft', 'AssetController@uploadNft');
     });
+
+    Route::group(['prefix' => 'message-channels'], function () {
+        Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
+    });
 });
 
 Route::group(['middleware' => 'auth:api'], function () {
@@ -192,15 +196,6 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::post('/', 'UserController@importExternalCommunity')->name('import-external-community');
             Route::get('/', 'UserController@listExternalCommunity')->name('list-external-community');
             Route::get('/exports', 'UserController@exportExternalCommunity')->name('export-external-community');
-        });
-
-        Route::group(['prefix' => 'message-channels'], function () {
-            // Route::post('/', 'MessageChannelController@addMemberToChannel')->name('add-member-to-channel');
-            Route::delete('/', 'MessageChannelController@removeMemberFromChannel')->name('remove-member-to-channel');
-            Route::post('/imports', 'MessageChannelController@importMembersToChannel')->name('import-members-to-channel');
-            Route::post('/messages', 'MessageChannelController@sendMessage')->name('send-message-to-channel');
-            Route::post('/invite-link', 'MessageChannelController@createChatInviteLink')->name('create-chat-invite-link');
-            Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
         });
 
         Route::group(['prefix' => 'tags'], function () {
