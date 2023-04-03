@@ -36,24 +36,22 @@ class AddMembersToChannel implements ShouldQueue
     {
         try {
             $datas = $this->data;
-            foreach($datas as $channelMember) 
-            {
+            foreach ($datas as $channelMember) {
                 $channel = MessageChannel::where('id', $channelMember->message_channel_id)->first();
                 switch ($channel->provider) {
                     case 'telegram':
                         $telegram = new Telegram;
                         $resp = $telegram->approveChatJoinRequest($channel->group_channel_id, $channelMember->channel_user_id);
-                        if ($resp->ok == true)
-                            {   
-                                $channel_member = $channelMember->is_added_to_channel = 1;
-                                $channel_member->save();
-                                Log::info('Member added to group successfully');        
-                            }
+                        if ($resp->ok == true) {
+                            $channelMember->is_added_to_channel = 1;
+                            $channelMember->save();
+                            Log::info('Member added to group successfully');
+                        }
                         break;
                     case 'whatsapp':
-                                  
+
                     case 'discord':
-                       
+
                         break;
                     default:
                         Log::info('Invalid provider');

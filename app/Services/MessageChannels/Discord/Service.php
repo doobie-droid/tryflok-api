@@ -5,8 +5,7 @@ namespace App\Services\MessageChannels\Discord;
 use App\Services\MessageChannels\MessageChannelsInterface;
 use App\Services\MessageChannels\Discord\Client as Discord;
 use App\Services\MessageChannels\Discord\TestClient as Test;
-
-
+use PhpParser\Node\Stmt\Return_;
 
 class Service implements MessageChannelsInterface
 {
@@ -27,6 +26,11 @@ class Service implements MessageChannelsInterface
     // {
     //     return $this->driver->getGuild($channel_id);
     // }
+
+    public function createChannel(string $channel_id, string $name): \stdClass
+    {
+        return $this->driver->createChannel($channel_id, $name);
+    }
 
     public function addUserToChannel(string $channel_id, string $user_id, string $user_access_token): \stdClass
     {

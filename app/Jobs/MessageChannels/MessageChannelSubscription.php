@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use App\Constants\Constants;
+use App\Services\MessageChannels\Discord\Service as Discord;
 
 class MessageChannelSubscription implements ShouldQueue
 {
@@ -48,29 +49,29 @@ class MessageChannelSubscription implements ShouldQueue
         ]);
 
         $platform_charge = Constants::NORMAL_CREATOR_CHARGE;
-           if ($this->data['message_channel']->owner->user_charge_type === 'non-profit') {
-               $platform_charge = Constants::NON_PROFIT_CREATOR_CHARGE;
-           }
-           $platform_share = bcmul($net_amount, $platform_charge, 6);
-           $creator_share = bcmul($net_amount, 1 - $platform_charge, 6);
-               $benefactorUser = Models\Revenue::create([
-                   'user_id' => $this->data['message_channel']->user_id,
-                   'revenueable_type' => 'message_channel',
-                   'revenueable_id' => $data['message_channel']->id,
-                   'amount' => $amount,
-                   'payment_processor_fee' => 0,
-                   'platform_share' => $platform_share,
-                   'benefactor_share' => bcdiv(bcmul($creator_share, $benefactor->share, 6), 100, 6),
-                   'referral_bonus' => 0,
-                   'revenue_from' => 'message channel subscription',
-               ]);
-        
+        if ($this->data['message_channel']->owner->user_charge_type === 'non-profit') {
+            $platform_charge = Constants::NON_PROFIT_CREATOR_CHARGE;
+        }
+        $platform_share = bcmul($net_amount, $platform_charge, 6);
+        $creator_share = bcmul($net_amount, 1 - $platform_charge, 6);
+        $benefactorUser = Models\Revenue::create([
+            'user_id' => $this->data['message_channel']->user_id,
+            'revenueable_type' => 'message_channel',
+            'revenueable_id' => $this->data['message_channel']->id,
+            'amount' => $this->data['amount'],
+            'payment_processor_fee' => 0,
+            'platform_share' => $platform_share,
+            'benefactor_share' => bcdiv(bcmul($creator_share, $benefactor->share, 6), 100, 6),
+            'referral_bonus' => 0,
+            'revenue_from' => 'message channel subscription',
+        ]);
+
         $channel_member = Models\MessageChannelMember::create([
-            'message_channel_id' => $data['message_channel']->id,
-            'channel_user_id' => $data['channel_user_id'],
-            'phone' => $data['phone_number'],
-            'name' => $data['name'],
-            'email' => $data['email'],
+            'message_channel_id' => $this->data['message_channel']->id,
+            'channel_user_id' => $this->data['channel_user_id'],
+            'phone' => $this->data['phone_number'],
+            'name' => $this->data['name'],
+            'email' => $this->data['email'],
         ]);
 
         $start = now();
@@ -78,12 +79,30 @@ class MessageChannelSubscription implements ShouldQueue
         $end = $cloneOfStart->add('month');
 
         $channel_subscription = Models\MessageChannelMemberSubscription::create([
-            'message_channel_id' => $data['message_channel']->id,
-            'channel_user_id' => $data['channel_user_id'],
-            'price_id' => $data['amount_in_dollars'],
+            'message_channel_id' => $this->data['message_channel']->id,
+            'channel_user_id' => $this->data['channel_user_id'],
+            'price_id' => $this->data['amount_in_dollars'],
             'start' => $start,
             'end' => $end,
         ]);
+        switch ($this->data['message_channel']) {
+            case 'telegram':
+                break;
+            case 'discord':
+                $discord = new Discord;
+                $discord_resp = $discord->addUserToChannel($this->data['channel_id'], $this->data['user_id'], $this->data['access_token']);
+                if ($discord_resp->pending == 'false') {
+                    $channel_member->is_added_to_channel = 1;
+                    $channel_member->save();
+                }
+                $email_message = 'You have been added successfully to the Discord Server';
+
+            default:
+                Log::info('Invalid provider');
+                continue;
+        }
+
+        //functionality to send email to user 
     }
 
     public function failed(\Throwable $exception)

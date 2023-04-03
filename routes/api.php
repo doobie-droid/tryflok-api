@@ -18,10 +18,12 @@ use Illuminate\Support\Facades\Log;
 */
 
 Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
-    Route::get('whatsapp', function () {
-        $whatsapp = new WhatsApp;
-        $whatsapp->sendMessageToUser('2349059432780', 'yass');
-        Log::info("done");
+    Route::group(['prefix' => 'message-channels'], function () {
+        Route::delete('/', 'MessageChannelController@removeMemberFromChannel')->name('remove-member-to-channel');
+        Route::post('imports', 'MessageChannelController@importMembersToChannel')->name('import-members-to-channel');
+        Route::post('messages', 'MessageChannelController@sendMessage')->name('send-message-to-channel');
+        Route::post('invite-link', 'MessageChannelController@createChatInviteLink')->name('create-chat-invite-link');
+        Route::post('subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
     });
     Route::group(['prefix' => 'auth', 'namespace' => 'Auth'], function () {
         Route::post('register', 'AuthController@register')->name('register');

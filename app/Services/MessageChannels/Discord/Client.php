@@ -13,7 +13,7 @@ class Client extends API
     //Note : In discord, a server is referred to as a guild and in those guilds/servers, they exist channels
     public function __construct()
     {
-        $this->secret = config('messagechannels.providers.discord.bot_token');
+        $this->secret = config('messageChannels.providers.discord.bot_token');
     }
 
     public function baseUrl(): string
