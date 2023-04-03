@@ -177,7 +177,7 @@ class Test
         return response()->json($response)->getData();   
     }
 
-    public function createChatInviteLink(string $chat_id): \stdClass
+    public function createChatInviteLink(string $chat_id, string $member_limit): \stdClass
     {
         $key = "{$this->base_url}/createChatInviteLink";
 

@@ -45,4 +45,9 @@ class MessageChannel extends Model
     {
         return $this->hasMany(MessageChannelMember::class, 'message_channel_id');
     }
+
+    public function prices()
+    {
+        return $this->morphMany(Price::class, 'priceable');
+    }
 }

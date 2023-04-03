@@ -41,10 +41,12 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             foreach($datas as $channelMemberSubscription) 
             {
                 $payment_verified = false; 
+                $amount_in_dollars = 0;
+                $fee = 0;
                 switch ($channelMemberSubscription->provider) {
                     case 'flutterwave':
                         $naira_to_dollar = Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
-                        $amount = bcdiv($channelMemberSubscription->price, 100, 2) * $naira_to_dollar->value;
+                        $amount = bcdiv($channelMemberSubscription->amount, 100, 2) * $naira_to_dollar->value;
                         $tx_ref = date('Ymdhis');
                         $flutterwave = new Flutterwave;
                         $req = $flutterwave->recurrentTipCharge($channelMemberSubscription->card_token, $channelMemberSubscription->email, $tx_ref, $amount);
@@ -57,7 +59,7 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                         }
                         break;
                     case 'stripe':
-                        $amount_in_cents = bcmul($channelMemberSubscription->amount_in_flk, 1.03, 2);
+                        $amount_in_cents = bcmul($channelMemberSubscription->amount, 1.03, 2);
                         $stripe = new StripePayment;
                         // Charge the Customer instead of the card:
                         $charge = $stripe->createCharge($amount_in_cents, 'usd', $channelMemberSubscription->customer_id);
@@ -72,8 +74,10 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                         break;
                     case 'wallet':
                         $payer_user = Models\User::where('id', $channelMemberSubscription->flok_user_id)->first();
-                        // $amount_in_dollars = (float) $amount_in_dollars;//convert from creator dollars to flk
-                        // $amount_in_flk = (float) bcmul($amount_in_dollars, 100, 2);
+                        $actual_price = $channelMemberSubscription->amount;
+                        $amount_in_dollars = bcadd($amount_in_dollars, $actual_price, 2);
+                        $amount_in_dollars = (float) $amount_in_dollars;//convert from creator dollars to flk
+                        $amount_in_flk = (float) bcmul($amount_in_dollars, 100, 2);
                         $wallet_balance = (float) $payer_user()->wallet->balance;
             
                         if ($amount_in_flk > $wallet_balance) {
@@ -103,11 +107,15 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                     continue;
                 }
 
+                $amount = $channelMemberSubscription->amount;
+                if ($fee > 0) {
+                    $fee = bcmul(bcdiv($amount, $amount_in_dollars, 6), $fee, 6);
+                } 
                 $message_channel = Models\MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
                 $payment = Models\Payment::create([
                     'payee_id' => $message_channel->user_id,
-                    // 'amount' => $channelMemberSubscription->amount,
-                    // 'payment_processor_fee' => $this->data['fee'],
+                    'amount' => $amount_in_dollars,
+                    'payment_processor_fee' => $fee,
                     'provider' => $channelMemberSubscription->provider,
                     'provider_id' => $channelMemberSubscription->provider_id,
                     'payer_email' => $channelMemberSubscription->email,
@@ -125,7 +133,7 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                            'user_id' => $message_channel->user_id,
                            'revenueable_type' => 'message_channel',
                            'revenueable_id' => $message_channel->id,
-                        //    'amount' => $amount,
+                           'amount' => $amount,
                            'payment_processor_fee' => 0,
                            'platform_share' => $platform_share,
                            'benefactor_share' => bcdiv(bcmul($creator_share, $benefactor->share, 6), 100, 6),

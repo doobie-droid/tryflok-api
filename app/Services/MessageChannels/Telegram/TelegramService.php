@@ -114,9 +114,9 @@ class TelegramService implements MessageChannelsInterface
         return $this->driver->promoteChatMember($chat_id, $user_id);
     }
 
-    public function createChatInviteLink(string $chat_id): \stdClass
+    public function createChatInviteLink(string $chat_id, string $member_limit): \stdClass
     {
-        return $this->driver->createChatInviteLink($chat_id);
+        return $this->driver->createChatInviteLink($chat_id, $member_limit);
     }
 
     public function approveChatJoinRequest(string $chat_id, string $user_id): \stdClass
