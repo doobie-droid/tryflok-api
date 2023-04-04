@@ -144,6 +144,13 @@ class TestClient
         return $this->retrieveDataFromCache($key);
     }
 
+    public function getAllChannels(string $guild_id): \stdClass
+    {
+
+        $key = "{$this->base_url}guilds/{$guild_id}/channels}";
+        return $this->retrieveDataFromCache($key);
+    }
+
     public function createChannel(string $guild_id, string $name): \stdClass
     {
         $key = "{$this->base_url}guilds/{$guild_id}/channels";

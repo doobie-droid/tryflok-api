@@ -90,12 +90,27 @@ class MessageChannelSubscription implements ShouldQueue
                 break;
             case 'discord':
                 $discord = new Discord;
-                $discord_resp = $discord->addUserToChannel($this->data['channel_id'], $this->data['user_id'], $this->data['access_token']);
-                if ($discord_resp->pending == 'false') {
-                    $channel_member->is_added_to_channel = 1;
-                    $channel_member->save();
+
+                $channels = $discord->getAllChannels($this->data['message_channel']->group_channel_id);
+                $text_channel_code = 4;
+                $highest_priority_channel = 0;
+                foreach ($channels as $channel) {
+                    if (($channel["type"] == $text_channel_code) && ($channel["position"] == $highest_priority_channel)) {
+                        $main_channel_id = $channel->id;
+                    }
                 }
-                $email_message = 'You have been added successfully to the Discord Server';
+
+                $invite = $discord->createGroupInvite($main_channel_id);
+                $invite_link = "https://discord.gg/{$invite}";
+
+
+                $channel_member->is_added_to_channel = 1;
+                $channel_member->save();
+
+
+                //send invite via mail to user
+                $email_message = "You have been invited to join the server, your invite link is {$invite_link}";
+
 
             default:
                 Log::info('Invalid provider');

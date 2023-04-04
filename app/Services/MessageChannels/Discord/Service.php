@@ -36,38 +36,48 @@ class Service implements MessageChannelsInterface
     {
         return $this->driver->getUserId($access_token);
     }
-    public function createChannel(string $channel_id, string $name): \stdClass
+
+    public function getAllChannels(string $group_id): \stdClass
     {
-        return $this->driver->createChannel($channel_id, $name);
+        return $this->driver->getAllChannels($group_id);
+    }
+    public function createGroup(string $group_id, string $name): \stdClass
+    {
+        return $this->driver->createChannel($group_id, $name);
     }
 
-    public function addUserToChannel(string $channel_id, string $user_id, string $user_access_token): \stdClass
+    public function createGroupInvite(string $group_id, int $expires_after_in_hrs = 168, int $max_number_of_uses = 2)
     {
-        return $this->driver->addGuildMember($channel_id, $user_id, $user_access_token);
+        return $this->driver->createChannelInvite($group_id, $expires_after_in_hrs, $max_number_of_uses);
     }
 
-    public function removeUserFromChannel(string $channel_id, string $user_id): \stdClass
+    public function addUserToGroup(string $group_id, string $user_id, string $user_access_token): \stdClass
     {
-        return $this->driver->removeGuildMember($channel_id, $user_id);
+        return $this->driver->addGuildMember($group_id, $user_id, $user_access_token);
     }
 
-    public function banUserFromChannel(string $channel_id, string $user_id): \stdClass
+    public function removeUserFromGroup(string $group_id, string $user_id): \stdClass
     {
-        return $this->driver->banGuildMember($channel_id, $user_id);
+        return $this->driver->removeGuildMember($group_id, $user_id);
     }
 
-    public function removeUserChannelBan(string $channel_id, string $user_id): \stdClass
+    public function banUserFromGroup(string $group_id, string $user_id): \stdClass
     {
-        return $this->driver->unbanGuildMember($channel_id, $user_id);
+        return $this->driver->banGuildMember($group_id, $user_id);
     }
 
-    public function sendMessageToChannel(string $channel_id, string $content): \stdClass
+    public function removeUserGroupBan(string $group_id, string $user_id): \stdClass
+    {
+        return $this->driver->unbanGuildMember($group_id, $user_id);
+    }
+
+    public function sendMessageToGroup(string $channel_id, string $content): \stdClass
     {
         return $this->driver->sendMessageToChannel($channel_id, $content);
     }
 
-    public function makeUserChannelAdmin(string $channel_id, string $user_id, string $role_id = '8'): \stdClass
+    public function makeUserChannelAdmin(string $group_id, string $user_id, string $role_id = '8'): \stdClass
     {
-        return $this->driver->addRoleToGuildMember($channel_id, $user_id, $role_id);
+        return $this->driver->addRoleToGuildMember($group_id, $user_id, $role_id);
     }
 }

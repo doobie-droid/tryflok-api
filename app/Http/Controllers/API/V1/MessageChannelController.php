@@ -31,8 +31,11 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
             $discord = new Discord;
+
             $response = $discord->getAccessToken($request->code);
+
             if (!$response->access_token) {
+
                 return $this->respondBadRequest('You have entered an invalid code');
             }
             $user_id = $discord->getUserId($response->access_token);
@@ -102,8 +105,6 @@ class MessageChannelController extends Controller
                 'currency' => ['sometimes', 'nullable', 'string'],
                 'channel_user_id' => ['required_if:channel_provider,telegram,discord', 'string'],
                 'channel_provider' => ['required', 'string', 'in:telegram,discord'],
-                'channel_id' => ['required_if:channel_provider,discord', 'string'],
-                'access_token' => ['required_if:channel_provider,discord'],
                 'phone_number' => ['required', 'string'],
                 'name' => ['required', 'string'],
                 'email' => ['required', 'string'],

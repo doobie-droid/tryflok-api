@@ -6,7 +6,8 @@ use App\Services\API;
 use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
 use Illuminate\Support\Facades\Log;
-use GuzzleHttp\ClientException;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\BadResponseException;
 
 
 class Client extends API
@@ -15,11 +16,12 @@ class Client extends API
     //Note : In discord, a server is referred to as a guild and in those guilds/servers, they exist channels
 
     public $form_urlencoded;
+    public $bot_token;
 
     public function __construct()
     {
-        $bot_token = config('messageChannels.providers.discord.bot_token');
-        $this->secret = "Bot {$bot_token}";
+        $this->bot_token = config('messageChannels.providers.discord.bot_token');
+        $this->secret = "Bot {$this->bot_token}";
     }
 
     public function baseUrl(): string
@@ -37,14 +39,17 @@ class Client extends API
             "code" => $code,
             "redirect_uri" => config('messageChannels.providers.discord.redirect_uri')
         ];
-        return $this->_post("oauth2/token", $data);
+        $response = $this->_post("oauth2/token", $data);
+        $this->form_urlencoded = '';
+        return $response;
     }
 
     public function getUserId(string $user_access_token): \stdClass
     {
-        $this->form_urlencoded = '';
         $this->secret = "Bearer {$user_access_token}";
-        return $this->_get("users/@me");
+        $response = $this->_get("users/@me");
+        $this->secret = "Bot {$this->bot_token}";
+        return  $response;
     }
 
     public function sendMessageToChannel(string $channel_id, string $text): \stdClass
@@ -173,6 +178,11 @@ class Client extends API
         return $this->_get("channels/{$channel_id}");
     }
 
+    public function getAllChannels(string $guild_id): \stdClass
+    {
+        return $this->_get("guilds/{$guild_id}/channels");
+    }
+
     public function createChannel(string $guild_id, string $name): \stdClass
     {
         $data = [
@@ -268,7 +278,8 @@ class Client extends API
             $results = $this->getClient()->{$httpMethod}($url, [$request_type => $parameters]);
             $res  = json_decode((string) $results->getBody(), true);
             return response()->json($res)->getData();
-        } catch (ClientException $exception) {
+        } catch (BadResponseException $exception) {
+            dd($exception->getResponse()->getBody()->getContents());
             return response()->json([
                 'status' => false,
                 'status_code' => $exception->getCode(),
@@ -280,9 +291,8 @@ class Client extends API
     protected function setupStackHeaders($stack)
     {
         $stack->push(Middleware::mapRequest(function (RequestInterface $request) {
-
             $request = $request->withHeader('Authorization', $this->secret);
-            $content_type = $this->form_urlencoded ?  $this->form_urlencoded :  'application/json';
+            $content_type = ($this->form_urlencoded == 'application/x-www-form-urlencoded') ?  $this->form_urlencoded :  'application/json';
             $request = $request->withHeader('Content-Type', $content_type);
             return $request;
         }));
