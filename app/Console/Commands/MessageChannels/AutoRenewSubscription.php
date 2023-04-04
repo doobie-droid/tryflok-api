@@ -42,11 +42,13 @@ class AutoRenewSubscription extends Command
     public function handle()
     {
         try{
+            Log::info("begin message channel auto renewal");
             MessageChannelMemberSubscription::
                 where('status', 'active')
                 ->where('auto_renew', 1)
-                ->where('end', '<=', now()->subMonth())
-                ->chunk(1000, function ($messageChannelMemberSubscriptions) {      
+                ->where('end', '<=', today())
+                ->chunk(1000, function ($messageChannelMemberSubscriptions) {   
+                Log::info("dispatching job...");   
                 MessageChannelSubscriptionRenewalJob::dispatch($messageChannelMemberSubscriptions);
             });
         } catch (\Exception $exception) {

@@ -44,31 +44,29 @@ class RemoveMembersFromChannel implements ShouldQueue
                 ->where('channel_user_id', $channelMemberSubscription->channel_user_id)
                 ->first();
 
-                if ($channelMemberSubscription->end <= now()->subMonth()) {
-                    switch ($channel->provider) {
-                        case 'telegram':
-                            $telegram = new Telegram;
-                            $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
-                            if ($resp->ok == true)
-                                {   
-                                    $channel_member = $channel_member->is_active = 0;
-                                    $channel_member->save();
+                switch ($channel->provider) {
+                    case 'telegram':
+                        $telegram = new Telegram;
+                        $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
+                        if ($resp->ok == true)
+                            {   
+                                $channel_member = $channel_member->is_active = 0;
+                                $channel_member->save();
 
-                                    $channel_member_subscription = $channelMemberSubscription->status = 'inactive';
-                                    $channel_member_subscription->save();
+                                $channel_member_subscription = $channelMemberSubscription->status = 'inactive';
+                                $channel_member_subscription->save();
 
-                                    Log::info('Member removed from group successfully');        
-                                }
-                            break;
-                        case 'whatsapp':
-                                      
-                        case 'discord':
-                           
-                            break;
-                        default:
-                            Log::info('Invalid provider');
-                            continue 2;
-                    }
+                                Log::info('Member removed from group successfully');        
+                            }
+                        break;
+                    case 'whatsapp':
+                                    
+                    case 'discord':
+                        
+                        break;
+                    default:
+                        Log::info('Invalid provider');
+                        continue 2;
                 }
             }
         } catch (\Exception $exception) {

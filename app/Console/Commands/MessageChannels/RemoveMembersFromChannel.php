@@ -44,6 +44,7 @@ class RemoveMembersFromChannel extends Command
             MessageChannelMemberSubscription::
                 where('is_active', 1)
                 ->whereNull('deleted_at')
+                ->where('end', '<=', today())
                 ->chunk(1000, function ($messageChannelMemberSubscription) {      
                     RemoveMembersFromChannelJob::dispatch($messageChannelMembers);
             });
