@@ -211,18 +211,18 @@ class MessageChannelController extends Controller
                     return $this->respondBadRequest('Invalid provider specified');
             }
 
-            // if (!$payment_verified) {
-            //     return $this->respondBadRequest('Payment provider did not verify payment');
-            // }
+            if (!$payment_verified) {
+                return $this->respondBadRequest('Payment provider did not verify payment');
+            }
 
-            // if ($request->provider == 'flutterwave' || $request->provider == 'stripe')
-            // {
-            //     $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
-            //     $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
-            //     if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
-            //         return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
-            //     }
-            // }
+            if ($request->provider == 'flutterwave' || $request->provider == 'stripe')
+            {
+                $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
+                $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
+                if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
+                    return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
+                }
+            }
 
             MessageChannelSubscriptionJob::dispatch([
                 'channel_provider' => $request->channel_provider,
