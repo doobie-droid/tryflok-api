@@ -27,6 +27,15 @@ class Service implements MessageChannelsInterface
     //     return $this->driver->getGuild($channel_id);
     // }
 
+    public function getAccessToken(string $code): \stdClass
+    {
+        return $this->driver->getAccessToken($code);
+    }
+
+    public function getUserId(string $access_token): \stdClass
+    {
+        return $this->driver->getUserId($access_token);
+    }
     public function createChannel(string $channel_id, string $name): \stdClass
     {
         return $this->driver->createChannel($channel_id, $name);

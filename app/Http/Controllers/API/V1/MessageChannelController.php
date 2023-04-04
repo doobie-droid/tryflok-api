@@ -14,12 +14,37 @@ use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 use App\Models;
 use App\Models\Asset;
 use App\Models\Configuration;
+use App\Services\MessageChannels\Discord\Service as Discord;
 
 
 
 class MessageChannelController extends Controller
 {
 
+    public function getUserId(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'code' => ['required', 'string'],
+            ]);
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+            $discord = new Discord;
+            $response = $discord->getAccessToken($request->code);
+            if (!$response->access_token) {
+                return $this->respondBadRequest('You have entered an invalid code');
+            }
+            $user_id = $discord->getUserId($response->access_token);
+            return $this->respondWithSuccess('User Id has been retrieved  successfully', [
+                'user_id' => $user_id,
+                'access_token' => $response->access_token
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
 
 
 

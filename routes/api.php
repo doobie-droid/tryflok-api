@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Log;
 
 Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
     Route::group(['prefix' => 'message-channels'], function () {
+        Route::post('discord/get-user-id', 'MessageChannelController@getUserId')->name('get-discord-access-token');
         Route::delete('/', 'MessageChannelController@removeMemberFromChannel')->name('remove-member-to-channel');
         Route::post('imports', 'MessageChannelController@importMembersToChannel')->name('import-members-to-channel');
         Route::post('messages', 'MessageChannelController@sendMessage')->name('send-message-to-channel');

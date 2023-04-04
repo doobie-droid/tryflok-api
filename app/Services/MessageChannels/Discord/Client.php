@@ -5,20 +5,46 @@ namespace App\Services\MessageChannels\Discord;
 use App\Services\API;
 use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
+use Illuminate\Support\Facades\Log;
+use GuzzleHttp\ClientException;
 
 
 class Client extends API
 {
 
     //Note : In discord, a server is referred to as a guild and in those guilds/servers, they exist channels
+
+    public $form_urlencoded;
+
     public function __construct()
     {
-        $this->secret = config('messageChannels.providers.discord.bot_token');
+        $bot_token = config('messageChannels.providers.discord.bot_token');
+        $this->secret = "Bot {$bot_token}";
     }
 
     public function baseUrl(): string
     {
         return "https://discord.com/api/";
+    }
+
+    public function getAccessToken(string $code): \stdClass
+    {
+        $this->form_urlencoded = 'application/x-www-form-urlencoded';
+        $data = [
+            "client_id" => config('messageChannels.providers.discord.client_id'),
+            "client_secret" => config('messageChannels.providers.discord.client_secret'),
+            "grant_type" => 'authorization_code',
+            "code" => $code,
+            "redirect_uri" => config('messageChannels.providers.discord.redirect_uri')
+        ];
+        return $this->_post("oauth2/token", $data);
+    }
+
+    public function getUserId(string $user_access_token): \stdClass
+    {
+        $this->form_urlencoded = '';
+        $this->secret = "Bearer {$user_access_token}";
+        return $this->_get("users/@me");
     }
 
     public function sendMessageToChannel(string $channel_id, string $text): \stdClass
@@ -235,11 +261,29 @@ class Client extends API
         return $this->_delete("invites/{$invite_code}");
     }
 
+    public function execute($httpMethod, $url, array $parameters = [])
+    {
+        try {
+            $request_type = $this->form_urlencoded ? 'form_params'  :  'json';
+            $results = $this->getClient()->{$httpMethod}($url, [$request_type => $parameters]);
+            $res  = json_decode((string) $results->getBody(), true);
+            return response()->json($res)->getData();
+        } catch (ClientException $exception) {
+            return response()->json([
+                'status' => false,
+                'status_code' => $exception->getCode(),
+                'message' => $exception->getMessage(),
+            ])->getData();
+        }
+    }
+
     protected function setupStackHeaders($stack)
     {
         $stack->push(Middleware::mapRequest(function (RequestInterface $request) {
-            $request = $request->withHeader('Authorization', 'Bot ' . $this->secret);
-            $request = $request->withHeader('Content-Type', 'application/json');
+
+            $request = $request->withHeader('Authorization', $this->secret);
+            $content_type = $this->form_urlencoded ?  $this->form_urlencoded :  'application/json';
+            $request = $request->withHeader('Content-Type', $content_type);
             return $request;
         }));
 

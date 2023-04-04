@@ -15,6 +15,21 @@ class TestClient
         $this->base_url = 'https://discord.com/api/';
     }
 
+    public function getAccessToken(string $code): \stdClass
+    {
+        $key = "{$this->base_url}oauth2/token";
+
+        return $this->retrieveDataFromCache($key);
+    }
+
+    public function getUserId(string $user_access_token): \stdClass
+    {
+
+        $key = "{$this->base_url}users/@me";
+
+        return $this->retrieveDataFromCache($key);
+    }
+
     public function sendMessageToChannel(string $channel_id, string $text): \stdClass
     {
         $key = "{$this->base_url}channels/{$channel_id}/messages";

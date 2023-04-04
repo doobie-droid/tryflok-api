@@ -12,6 +12,9 @@ return [
         ],
         'discord' => [
             'bot_token' => env('DISCORD_BOT_TOKEN'),
+            'client_id' => env('DISCORD_CLIENT_ID'),
+            'client_secret' => env('DISCORD_CLIENT_SECRET'),
+            'redirect_uri' => env('DISCORD_REDIRECT_URI'),
             'member_auth_url' => env('DISCORD_MEMBER_AUTH_URL'),
             'owner_auth_url' => env('DISCORD_OWNER_AUTH_URL'),
         ]
