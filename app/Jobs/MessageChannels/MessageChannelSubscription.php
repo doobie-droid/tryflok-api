@@ -44,7 +44,7 @@ class MessageChannelSubscription implements ShouldQueue
                 $flok_user_id = $data['flok_user']->id;
             }
 
-            $price = Price::where('id', $item['price_id'])->first();
+            $price = Models\Price::where('id', $item['price_id'])->first();
             if (is_null($price)) {
                 //in case model was deleted
                 Log::error('Could not complete the transaction because price has been deleted or invalid id supplied');
@@ -75,10 +75,11 @@ class MessageChannelSubscription implements ShouldQueue
             }
             $platform_share = bcmul($amount, $platform_charge, 6);
             $creator_share = bcmul($amount, 1 - $platform_charge, 6);
+            foreach ($this->data['message_channel']->benefactors as $benefactor) {
                 $benefactorUser = Models\Revenue::create([
                     'user_id' => $this->data['message_channel']->user_id,
                     'revenueable_type' => 'message_channel',
-                    'revenueable_id' => $data['message_channel']->id,
+                    'revenueable_id' => $this->data['message_channel']->id,
                     'amount' => $amount,
                     'payment_processor_fee' => 0,
                     'platform_share' => $platform_share,
@@ -86,47 +87,61 @@ class MessageChannelSubscription implements ShouldQueue
                     'referral_bonus' => 0,
                     'revenue_from' => 'message channel subscription',
                 ]);
-            
-            $channel_member = Models\MessageChannelMember::create([
-                'message_channel_id' => $data['message_channel']->id,
-                'channel_user_id' => $data['channel_user_id'],
-                'flok_user_id' => $flok_user_id,
-                'phone' => $data['phone_number'],
-                'name' => $data['name'],
-                'email' => $data['email'],
-            ]);
+            }
+            $channel_member = $this->data['message_channel']->members()
+            ->where('message_channel_id', $this->data['message_channel']->id)
+            ->where('channel_user_id', $this->data['channel_user_id'])
+            ->first();
+
+            if (is_null($channel_member)) {
+                $channel_member = Models\MessageChannelMember::create([
+                    'message_channel_id' => $this->data['message_channel']->id,
+                    'channel_user_id' => $this->data['channel_user_id'],
+                    'flok_user_id' => $flok_user_id,
+                    'phone' => $this->data['phone_number'],
+                    'name' => $this->data['name'],
+                    'email' => $this->data['email'],
+                ]);
+            }
 
             $start = now();
             $cloneOfStart = clone $start;
-            $end = $cloneOfStart->add('month');
+            $end = $cloneOfStart->add($price->interval_amount, 'month');
 
-            $channel_subscription = Models\MessageChannelMemberSubscription::create([
-                'message_channel_id' => $data['message_channel']->id,
-                'channel_user_id' => $data['channel_user_id'],
-                'flok_user_id' => $flok_user_id,
-                'price' => $amount,
-                'provider' => $data['provider'],
-                'email' => $data['email'],
-                'start' => $start,
-                'end' => $end,
-            ]);
+            $channel_subscription = Models\MessageChannelMemberSubscription::
+            where('message_channel_id', $this->data['message_channel']->id)
+            ->where('channel_user_id', $this->data['channel_user_id'])
+            ->first();
 
-            if($data['auto_renew'] == 'yes') {
-                $channel_subscription->card_token = $data['card_token'];
-                $channel_subscription->customer_id = $data['customer_id'];
-                $channel_subscription->auto_renew = 1;
-                $channel_subscription->save();
-            }
+            if (is_null($channel_subscription)) {
+                $channel_subscription = Models\MessageChannelMemberSubscription::create([
+                    'message_channel_id' => $this->data['message_channel']->id,
+                    'channel_user_id' => $this->data['channel_user_id'],
+                    'flok_user_id' => $flok_user_id,
+                    'amount' => $amount,
+                    'provider' => $this->data['provider'],
+                    'email' => $this->data['email'],
+                    'start' => $start,
+                    'end' => $end,
+                ]);
+
+                if($this->data['auto_renew'] == 'yes') {
+                    $channel_subscription->card_token = $this->data['card_token'];
+                    $channel_subscription->customer_id = $this->data['customer_id'];
+                    $channel_subscription->auto_renew = 1;
+                    $channel_subscription->save();
+                }
+            }           
 
             //create an invite link
-            if ($data['channel_provider'] == 'telegram') {
+            if ($this->data['channel_provider'] == 'telegram') {
                 $telegram = new Telegram;
-                $resp = $telegram->createChatInviteLink($data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
+                $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
                 if ($resp->ok == true) {
                     $invite_link = $resp->result->invite_link;
-                    Mail::to($data['email'])->send(new TelegramInviteLinkMail([
+                    Mail::to($this->data['email'])->send(new TelegramInviteLinkMail([
                         'invite_link' => $invite_link,
-                        'name' => $data['name'],
+                        'name' => $this->data['name'],
                     ]));
                 }
             }  

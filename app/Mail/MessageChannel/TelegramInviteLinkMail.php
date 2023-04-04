@@ -31,8 +31,8 @@ class TelegramInviteLinkMail extends Mailable
     {
         $invite_message = "Please follow this link to join the telegram group you purchased on Flok";
         return $this->view('emails.user.messageChannels.telegram-invite-link')->with([
-            'invite_link' => $data['invite_link'],
-            'name' => $data['name'],
+            'invite_link' => $this->data['invite_link'],
+            'name' => $this->data['name'],
             'invite_message' => $invite_message,
         ])->subject('Telegram Invite Link');
     }

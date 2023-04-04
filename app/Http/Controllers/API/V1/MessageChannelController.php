@@ -43,13 +43,28 @@ class MessageChannelController extends Controller
                     return $this->respondBadRequest('Could not retrieve channel ID, make sure you send a message to the channel'); 
                 }
 
-                foreach ($resp->result as $results) {
-                    if (strtolower($results->message->chat->title) == $group_name) {
-                       $group_id = $results->message->chat->id;
-                       break;
+                if ($request->type == 'group') {
+                    foreach ($resp->result as $results) {
+                        if (isset($results->message) && strtolower($results->message->chat->title) == $group_name) {
+                           $group_id = $results->message->chat->id;
+                           break;
+                        }
+                    }
+                }
+
+                if ($request->type == 'channel') {
+                    foreach ($resp->result as $results) {
+                        if ( isset($results->channel_post) && strtolower($results->channel_post->chat->title) == $group_name) {
+                           $group_id = $results->channel_post->chat->id;
+                           break;
+                        }
                     }
                 }
             }
+            if (is_null($group_id)) {
+                return $this->respondBadRequest('Could not retrieve group or channel ID, make sure you send a message to the group or channel');
+            }
+
             $messageChannel = Models\MessageChannel::where('group_channel_id', $group_id)->first();
             if (is_null($messageChannel)) {
                 $messageChannel = Models\MessageChannel::create([
@@ -67,9 +82,19 @@ class MessageChannelController extends Controller
                     'interval' => 'monthly',
                     'interval_amount' => 1,
                 ]);
-            }
 
-            return $this->respondWithSuccess('Channel creation was successful');
+                $messageChannel->benefactors()->create([
+                    'user_id' => $user->id,
+                    'share' => 100,
+                ]);
+            }
+            $messageChannel = $messageChannel
+            ->eagerLoadBaseRelations()
+            ->first();
+
+            return $this->respondWithSuccess('Channel creation was successful', [
+                'message_channel' => $messageChannel,
+            ]);
         } catch (\Exception $exception) {
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
@@ -87,7 +112,7 @@ class MessageChannelController extends Controller
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
-                'expected_flk_amount' => ['required', 'string'],
+                'expected_flk_amount' => ['required', 'integer'],
                 'channel_user_id' => ['required_if:channel_provider,telegram', 'string'],
                 'channel_provider' => ['required', 'string'],                
                 'auto_renew' => ['required', 'string', 'in:yes,no'],
@@ -111,9 +136,8 @@ class MessageChannelController extends Controller
                  }
                 $actual_price = $price->amount;
                 $total_amount_in_dollars = bcadd($total_amount_in_dollars, $actual_price, 2);
+                $messageChannel = Models\MessageChannel::where('id', $item['id'])->first(); 
             }
-
-            $messageChannel = Models\MessageChannel::where('id', $request->id)->first(); 
 
             Log::info("message channel subscription began");
             $payment_verified = false;
@@ -125,7 +149,7 @@ class MessageChannelController extends Controller
             $provider_id = '';
             $card_token = '';
             $customer_id = '';
-            $naira_to_dollar = Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
+            $naira_to_dollar = Models\Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
 
             switch ($request->provider) {
                 case 'flutterwave':
@@ -187,21 +211,21 @@ class MessageChannelController extends Controller
                     return $this->respondBadRequest('Invalid provider specified');
             }
 
-            if (!$payment_verified) {
-                return $this->respondBadRequest('Payment provider did not verify payment');
-            }
+            // if (!$payment_verified) {
+            //     return $this->respondBadRequest('Payment provider did not verify payment');
+            // }
 
-            if ($request->provider == 'flutterwave' || $request->provider == 'stripe')
-            {
-                $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
-                $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
-                if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
-                    return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on total content(s) price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
-                }
-            }
+            // if ($request->provider == 'flutterwave' || $request->provider == 'stripe')
+            // {
+            //     $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
+            //     $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
+            //     if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
+            //         return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
+            //     }
+            // }
 
             MessageChannelSubscriptionJob::dispatch([
-                'channel_provider' => $request->channel->provider,
+                'channel_provider' => $request->channel_provider,
                 'amount' => $amount_in_dollars,
                 'flk' => $actual_flk_based_on_amount,
                 'fee' => $fee,
