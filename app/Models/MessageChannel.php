@@ -38,11 +38,30 @@ class MessageChannel extends Model
 
     public function subscribers()
     {
-        return $this->belongsToMany(User::class, 'message_channel_member_subscriptions', 'message_channel_id', 'user_id');
+        return $this->belongsToMany(User::class, 'message_channel_member_subscriptions', 'message_channel_id', 'flok_user_id');
     }
 
     public function members()
     {
         return $this->hasMany(MessageChannelMember::class, 'message_channel_id');
+    }
+
+    public function prices()
+    {
+        return $this->morphMany(Price::class, 'priceable');
+    }
+
+    public function benefactors()
+    {
+        return $this->morphMany(Benefactor::class, 'benefactable');
+    }
+
+    public function scopeEagerLoadBaseRelations($mainQuery, string $message_channel_id = '')
+    {
+        return $mainQuery->with('owner')
+        ->with('subscribers')
+        ->with('members')
+        ->with('benefactors')
+        ->with('prices');
     }
 }

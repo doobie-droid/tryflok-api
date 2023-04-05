@@ -17,9 +17,15 @@ class CreateMessageChannelMemberSubscriptionsTable extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('message_channel_id');
             $table->string('channel_user_id');
-            $table->foreignUuid('price_id');
+            $table->foreignUuid('flok_user_id')->nullable();
+            $table->unsignedDecimal('amount');
+            $table->string('currency')->default('USD');
+            $table->string('card_token')->nullable();
+            $table->string('customer_id')->nullable();
+            $table->string('provider');
+            $table->string('email');
             $table->string('status')->default('active'); // active, disabled
-            $table->boolean('auto_renew')->default(1);
+            $table->boolean('auto_renew')->default(0);
             $table->dateTime('start');
             $table->dateTime('end');
             $table->timestamps();

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use App\Services\MessageChannels\Telegram\TelegramService as Telegram;
 use App\Models\MessageChannel;
 use App\Services\MessageChannels\Discord\Service as Discord;
+use App\Models;
 
 class RemoveMembersFromChannel implements ShouldQueue
 {
@@ -36,50 +37,50 @@ class RemoveMembersFromChannel implements ShouldQueue
     public function handle()
     {
         try {
+            Log::info("processing job...");
             $datas = $this->data;
             foreach ($datas as $channelMemberSubscription) {
                 $channel = MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
-                $channel_member = MessageChannelMember::where('message_channel_id', $channelMemberSubscription->message_channel_id)
+                $channel_member = Models\MessageChannelMember::where('message_channel_id', $channelMemberSubscription->message_channel_id)
                     ->where('channel_user_id', $channelMemberSubscription->channel_user_id)
                     ->first();
 
-                if ($channelMemberSubscription->end > now()) {
-                    switch ($channel->provider) {
-                        case 'telegram':
-                            $telegram = new Telegram;
-                            $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
-                            if ($resp->ok == true) {
-                                $channel_member = $channel_member->is_active = 0;
-                                $channel_member->save();
+                switch ($channel->provider) {
+                    case 'telegram':
+                        $telegram = new Telegram;
+                        $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
+                        if ($resp->ok == true) {
+                            $channel_member->is_active = 0;
+                            $channel_member->save();
 
-                                $channel_member_subscription = $channelMemberSubscription->status = 'inactive';
-                                $channel_member_subscription->save();
+                            $channelMemberSubscription->status = 'inactive';
+                            $channelMemberSubscription->save();
 
-                                Log::info('Member removed from group successfully');
-                            }
-                            break;
-                        case 'whatsapp':
+                            Log::info('Member removed from group successfully');
+                        }
+                        break;
+                    case 'whatsapp':
 
-                        case 'discord':
-                            $discord = new Discord;
-                            $resp = $discord->removeUserFromChannel($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
-                            if ($resp->status_code == 204) {
-                                $channel_member->is_active = 0;
-                                $channel_member->save();
+                    case 'discord':
+                        $discord = new Discord;
+                        $resp = $discord->removeUserFromGroup($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
+                        if ($resp->status_code == 204) {
+                            $channel_member->is_active = 0;
+                            $channel_member->save();
 
-                                $channelMemberSubscription->status = 'inactive';
-                                $channelMemberSubscription->save();
+                            $channelMemberSubscription->status = 'inactive';
+                            $channelMemberSubscription->save();
 
-                                Log::info('Member removed from group successfully');
-                            }
+                            Log::info('Member removed from group successfully');
+                        }
 
-                            break;
-                        default:
-                            Log::info('Invalid provider');
-                            continue 2;
-                    }
+                        break;
+                    default:
+                        Log::info('Invalid provider');
+                        continue 2;
                 }
             }
+            Log::info("job processed successfully");
         } catch (\Exception $exception) {
             Log::error($exception);
         }

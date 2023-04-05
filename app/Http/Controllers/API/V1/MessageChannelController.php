@@ -16,8 +16,6 @@ use App\Models\Asset;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 
-
-
 class MessageChannelController extends Controller
 {
 
@@ -31,7 +29,6 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
             $discord = new Discord;
-
             $response = $discord->getAccessToken($request->code);
 
             if (!isset($response->access_token)) {
@@ -50,7 +47,88 @@ class MessageChannelController extends Controller
     }
 
 
+    public function createMessageChannel(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'group_name' => ['required', 'string'],
+                'provider' => ['required', 'string', 'in:telegram,discord,whatsapp'],
+                'type' => ['required', 'string', 'in:group,channel'],
+                'price' => ['required'],
+                'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
+                'currency' => ['sometimes', 'nullable', 'string'],
+            ]);
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+            $user = $request->user();
+            //retrieve group ID if provider is telegram
+            $group_name = strtolower($request->group_name);
+            $group_id = '';
+            if ($request->provider == 'telegram') {
+                $telegram = new Telegram;
+                $resp = $telegram->getUpdates();
+                if ($resp->ok == true && is_null($resp->result)) {
+                    return $this->respondBadRequest('Could not retrieve channel ID, make sure you send a message to the channel');
+                }
 
+                if ($request->type == 'group') {
+                    foreach ($resp->result as $results) {
+                        if (isset($results->message) && strtolower($results->message->chat->title) == $group_name) {
+                            $group_id = $results->message->chat->id;
+                            break;
+                        }
+                    }
+                }
+
+                if ($request->type == 'channel') {
+                    foreach ($resp->result as $results) {
+                        if (isset($results->channel_post) && strtolower($results->channel_post->chat->title) == $group_name) {
+                            $group_id = $results->channel_post->chat->id;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (is_null($group_id)) {
+                return $this->respondBadRequest('Could not retrieve group or channel ID, make sure you send a message to the group or channel');
+            }
+
+            $messageChannel = Models\MessageChannel::where('group_channel_id', $group_id)->first();
+            if (is_null($messageChannel)) {
+                $messageChannel = Models\MessageChannel::create([
+                    'group_channel_id' => $group_id,
+                    'group_name' => $request->group_name,
+                    'user_id' => $user->id,
+                    'provider' => $request->provider,
+                    'price' => $request->price,
+                    'currency' => $request->currency,
+                    'type' => $request->type,
+                ]);
+
+                $messageChannel->prices()->create([
+                    'amount' => $request->price['amount'],
+                    'interval' => 'monthly',
+                    'interval_amount' => 1,
+                ]);
+
+                $messageChannel->benefactors()->create([
+                    'user_id' => $user->id,
+                    'share' => 100,
+                ]);
+            }
+            $messageChannel = $messageChannel
+                ->eagerLoadBaseRelations()
+                ->first();
+
+            return $this->respondWithSuccess('Channel creation was successful', [
+                'message_channel' => $messageChannel,
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
 
     public function createChatInviteLink(Request $request)
     {
@@ -89,40 +167,55 @@ class MessageChannelController extends Controller
         }
     }
 
-
     public function subscribeToChannel(Request $request)
     {
         try {
             $validator = Validator::make($request->all(), [
-                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+                'name' => ['required', 'string'],
+                'phone_number' => ['required', 'string'],
                 'email' => ['required', 'string', 'email', 'max:255'],
-                'provider' => ['required', 'string', 'in:flutterwave,stripe'],
+                'provider' => ['required', 'string', 'in:flutterwave,stripe,wallet'],
                 'provider_response' => ['required'],
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
                 'expected_flk_amount' => ['required', 'integer', 'min:1'],
-                'currency' => ['sometimes', 'nullable', 'string'],
                 'channel_user_id' => ['required_if:channel_provider,telegram,discord', 'string'],
                 'channel_provider' => ['required', 'string', 'in:telegram,discord'],
-                'phone_number' => ['required', 'string'],
-                'name' => ['required', 'string'],
-                'email' => ['required', 'string'],
+                'auto_renew' => ['required', 'string', 'in:yes,no'],
+                'items' => ['required'],
+                'items.*.id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+                'items.*.price_amount' => ['required', 'numeric', 'min:0'],
+                'items.*.price_id' => ['required', 'string', 'exists:prices,id'],
+                'items.*.price_interval' => ['required', 'string', 'in:monthly,one-off'],
+                'items.*.price_interval_amount' => ['required', 'min:1', 'max:1', 'numeric', 'integer'],
             ]);
 
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
-
-            $messageChannel = Models\MessageChannel::where('id', $request->id)->first();
+            $total_amount_in_dollars = 0;
+            foreach ($request->items as $item) {
+                $price = Models\Price::where('id', $item['price_id'])->first();
+                if (is_null($price)) {
+                    continue;
+                }
+                $actual_price = $price->amount;
+                $total_amount_in_dollars = bcadd($total_amount_in_dollars, $actual_price, 2);
+                $messageChannel = Models\MessageChannel::where('id', $item['id'])->first();
+            }
 
             Log::info("message channel subscription began");
             $payment_verified = false;
+            $user = '';
             $amount_in_dollars = 0;
             $fee = 0;
-            $expected_flk_based_on_amount = 0;
+            $actual_flk_based_on_amount = 0;
+            $expected_flk_based_on_channel_price = bcdiv($total_amount_in_dollars, 1.03, 2) * 100;
             $provider_id = '';
-            $naira_to_dollar = Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
+            $card_token = '';
+            $customer_id = '';
+            $naira_to_dollar = Models\Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
 
             switch ($request->provider) {
                 case 'flutterwave':
@@ -133,29 +226,66 @@ class MessageChannelController extends Controller
                         $actual_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
                         $fee = bcdiv($req->data->app_fee, $naira_to_dollar->value, 2);
                         $provider_id = $req->data->id;
+                        $card_token = $req->data->card->token;
                         $payment_verified = true;
                     }
                     break;
                 case 'stripe':
                     $stripe = new StripePayment;
                     $amount_in_dollars = bcdiv($request->amount_in_cents, 100, 2);
-                    $expected_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
-                    $req = $stripe->chargeViaToken($request->amount_in_cents, $request->provider_response['id']);
+                    $actual_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
 
-                    if (($req->status === 'succeeded' && $req->paid === true)) {
-                        $fee = bcdiv(bcadd(bcmul(0.029, $req->amount, 2), 30, 2), 100, 2); //2.9% + 30c convert to dollar
-                        $amount_in_dollars = bcdiv($req->amount, 100, 2);
-                        $expected_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
-                        $provider_id = $req->id;
+                    //create a customer
+                    $customer = $stripe->createCustomer($request->provider_response['id'], $request->email);
+                    // Charge the Customer instead of the card:
+                    $charge = $stripe->createCharge($request->amount_in_cents, 'usd', $customer->id);
+                    if ($charge->status === 'succeeded') {
+                        $customer_id = $customer->id;
+                        $fee = bcdiv(bcadd(bcmul(0.029, $charge->amount, 2), 30, 2), 100, 2); //2.9% + 30c convert to dollar
+                        $amount_in_dollars = bcdiv($charge->amount, 100, 2);
+                        $actual_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
+                        $provider_id = $charge->id;
                         $payment_verified = true;
                     }
                     break;
+                case 'wallet':
+                    $user = $request->user();
+                    if (is_null($user)) {
+                        return $this->respondBadRequest('Log in to use wallet');
+                    }
+                    $total_amount_in_dollars = (float) $total_amount_in_dollars; //convert from creator dollars to flk
+                    $total_amount_in_flk = (float) bcmul($total_amount_in_dollars, 100, 2);
+                    $wallet_balance = (float) $user()->wallet->balance;
+
+                    if ($total_amount_in_flk > $wallet_balance) {
+                        return $this->respondBadRequest('Your wallet balance is too low to make this purchase. Please fund your wallet with Flok Cowries and try again.');
+                    }
+
+                    $newWalletBalance = bcsub($user()->wallet->balance, $total_amount_in_flk, 2);
+                    $transaction = Models\WalletTransaction::create([
+                        'wallet_id' => $user()->wallet->id,
+                        'amount' => $total_amount_in_flk,
+                        'balance' => $newWalletBalance,
+                        'transaction_type' => 'deduct',
+                        'details' => 'Deduct from wallet to pay for message channel subscription',
+                    ]);
+                    $user()->wallet->balance = $newWalletBalance;
+                    $user()->wallet->save();
+                    $payment_verified = true;
                 default:
                     return $this->respondBadRequest('Invalid provider specified');
             }
 
             if (!$payment_verified) {
                 return $this->respondBadRequest('Payment provider did not verify payment');
+            }
+
+            if ($request->provider == 'flutterwave' || $request->provider == 'stripe') {
+                $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
+                $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
+                if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
+                    return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
+                }
             }
 
             MessageChannelSubscriptionJob::dispatch([
@@ -171,6 +301,11 @@ class MessageChannelController extends Controller
                 'provider' => $request->provider,
                 'provider_id' => $provider_id,
                 'message_channel' => $messageChannel,
+                'card_token' => $card_token,
+                'customer_id' => $customer_id,
+                'auto_renew' => $request->auto_renew,
+                'flok_user' => $user,
+                'items' => $request->items,
             ]);
 
             return $this->respondWithSuccess('Channel subscription was successful');

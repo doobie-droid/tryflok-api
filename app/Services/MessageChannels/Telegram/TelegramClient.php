@@ -193,10 +193,11 @@ class TelegramClient extends API
         return $this->_post('promoteChatMember', $data);
     }
 
-    public function createChatInviteLink(string $chat_id): \stdClass
+    public function createChatInviteLink(string $chat_id, string $member_limit): \stdClass
     {
         $data = [
             'chat_id' => $chat_id,
+            'member_limit' => $member_limit,
         ];
         return $this->_post('createChatInviteLink', $data);
     }

@@ -20,7 +20,6 @@ class CreateMessageChannelsTable extends Migration
             $table->foreignUuid('user_id');
             $table->string('provider');
             $table->string('type')->default('group');
-            $table->foreignUuid('price_id');
             $table->softDeletes();
             $table->timestamps();
         });
