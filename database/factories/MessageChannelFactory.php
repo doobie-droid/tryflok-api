@@ -16,6 +16,7 @@ class MessageChannelFactory extends Factory
     {
         return [
             'id' => $this->faker->unique()->uuid,
+            'group_channel_id' => 1234567,
             'group_name' => $this->faker->unique()->sentence(3),
             'provider' => $this->faker->randomElement(['telegram']),
             'type' => $this->faker->randomElement(['group', 'channel']),
