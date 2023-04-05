@@ -48,13 +48,13 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                 if (is_null($price)) {
                     //in case model was deleted
                     Log::error('Could not complete the transaction because price has been deleted');
-                    Log::error($item);
                     continue;
                 }
                 switch ($channelMemberSubscription->provider) {                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
                     case 'flutterwave':
                         $naira_to_dollar = Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
-                        $amount = bcdiv($channelMemberSubscription->amount, 100, 2) * $naira_to_dollar->value;
+                        $amount = bcmul($channelMemberSubscription->amount, $naira_to_dollar->value, 2);
+                        $amount = bcmul($amount, 1.03, 2);
                         $tx_ref = date('Ymdhis');
                         $flutterwave = new Flutterwave;
                         $req = $flutterwave->recurrentTipCharge($channelMemberSubscription->card_token, $channelMemberSubscription->email, $tx_ref, $amount);
@@ -86,24 +86,25 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                         $amount_in_dollars = bcadd($amount_in_dollars, $actual_price, 2);
                         $amount_in_dollars = (float) $amount_in_dollars;//convert from creator dollars to flk
                         $amount_in_flk = (float) bcmul($amount_in_dollars, 100, 2);
-                        $wallet_balance = (float) $payer_user()->wallet->balance;
+                        $wallet_balance = (float) $payer_user->wallet->balance;
             
                         if ($amount_in_flk > $wallet_balance) {
                             Log::info('Not enough flok cowries for message channel subscription auto renewal');
                             continue 2;
                         }
             
-                        $newWalletBalance = bcsub($payer_user()->wallet->balance, $amount_in_flk, 2);
+                        $newWalletBalance = bcsub($payer_user->wallet->balance, $amount_in_flk, 2);
                         $transaction = Models\WalletTransaction::create([
-                            'wallet_id' => $payer_user()->wallet->id,
+                            'wallet_id' => $payer_user->wallet->id,
                             'amount' => $amount_in_flk,
                             'balance' => $newWalletBalance,
                             'transaction_type' => 'deduct',
                             'details' => 'Deduct from wallet to pay for message channel subscription',
                         ]);
-                        $payer_user()->wallet->balance = $newWalletBalance;
-                        $payer_user()->wallet->save();
-                        $payment_verified = true;                       
+                        $payer_user->wallet->balance = $newWalletBalance;
+                        $payer_user->wallet->save();
+                        $payment_verified = true;    
+                        $provider_id = '';                   
                         break;
                     default:
                         Log::info('Invalid provider');
@@ -125,9 +126,9 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                     'amount' => $amount_in_dollars,
                     'payment_processor_fee' => $fee,
                     'provider' => $channelMemberSubscription->provider,
-                    'provider_id' => $channelMemberSubscription->provider_id,
+                    'provider_id' => $provider_id,
                     'payer_email' => $channelMemberSubscription->email,
-                    'paymentable_id' => $message_channel->message_channel_id,
+                    'paymentable_id' => $message_channel->id,
                     'paymentable_type' => 'message_channel'
                 ]);
 

@@ -20,7 +20,8 @@ class MessageChannelMemberSubscriptionFactory extends Factory
             'message_channel_id' => MessageChannel::factory(),
             'channel_user_id' => 9898989898,
             'email' => $this->faker->unique()->safeEmail,
-            'status' => 'active'
+            'status' => 'active',
+            'auto_renew' => 1,
         ];
     }
 
@@ -49,6 +50,7 @@ class MessageChannelMemberSubscriptionFactory extends Factory
         return $this->state(function (array $attributes) {
             return [
                 'flok_user_id' => User::factory(),
+                'provider' => 'wallet'
             ];
         });
     }
