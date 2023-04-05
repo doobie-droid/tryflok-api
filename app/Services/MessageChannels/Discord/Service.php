@@ -5,7 +5,7 @@ namespace App\Services\MessageChannels\Discord;
 use App\Services\MessageChannels\MessageChannelsInterface;
 use App\Services\MessageChannels\Discord\Client as Discord;
 use App\Services\MessageChannels\Discord\TestClient as Test;
-use PhpParser\Node\Stmt\Return_;
+use Illuminate\Support\Facades\Log;
 
 class Service implements MessageChannelsInterface
 {
@@ -14,12 +14,13 @@ class Service implements MessageChannelsInterface
 
     public function __construct()
     {
-        $this->driver = new Discord;
-        // if (config('app.env') == 'testing') {
-        //     $this->driver = new Discord;
-        // } else {
-        //     $this->driver = new Test;
-        // }
+
+
+        if (config('app.env') == 'testing') {
+            $this->driver = new Test;
+        } else {
+            $this->driver = new Discord;
+        }
     }
 
     // public function getChannel(string $channel_id): \stdClass

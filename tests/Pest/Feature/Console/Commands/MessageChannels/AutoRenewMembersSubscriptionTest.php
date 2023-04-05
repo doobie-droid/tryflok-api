@@ -1,9 +1,13 @@
-<?php 
+<?php
 
 use App\Models;
 use Tests\MockData;
 
-test('auto renew user subscription for telegram via flutterwave command works', function() {
+beforeEach(function () {
+    $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+});
+
+test('auto renew user subscription for telegram via flutterwave command works', function () {
     $messageChannel = Models\MessageChannel::factory()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
         'message_channel_id' => $messageChannel->id,
@@ -14,14 +18,14 @@ test('auto renew user subscription for telegram via flutterwave command works', 
         'interval_amount' => 1,
     ]);
     $memberSubscription = Models\MessageChannelMemberSubscription::factory()
-    ->flutterwave()
-    ->create([
-        'message_channel_id' => $messageChannel->id,
-        'channel_user_id' => $channelMember->channel_user_id,
-        'amount' => 10,
-        'start' => now()->subMonth(2),
-        'end' => now()->subMonth(),
-    ]);
+        ->flutterwave()
+        ->create([
+            'message_channel_id' => $messageChannel->id,
+            'channel_user_id' => $channelMember->channel_user_id,
+            'amount' => 10,
+            'start' => now()->subMonth(2),
+            'end' => now()->subMonth(),
+        ]);
 
     $transaction_id = date('YmdHis');
     $naira_to_dollar = Models\Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first();
@@ -37,7 +41,7 @@ test('auto renew user subscription for telegram via flutterwave command works', 
             'app_fee' => $fee_in_naira,
             'amount' => $amount_spent,
         ],
-    ]);    
+    ]);
 
     $this->artisan('flok:auto-renew-message-channel-subscription')->assertSuccessful();
 
@@ -54,7 +58,7 @@ test('auto renew user subscription for telegram via flutterwave command works', 
     ]);
 });
 
-test('auto renewal works for stripe', function() {
+test('auto renewal works for stripe', function () {
     $messageChannel = Models\MessageChannel::factory()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
         'message_channel_id' => $messageChannel->id,
@@ -65,14 +69,14 @@ test('auto renewal works for stripe', function() {
         'interval_amount' => 1,
     ]);
     $memberSubscription = Models\MessageChannelMemberSubscription::factory()
-    ->stripe()
-    ->create([
-        'message_channel_id' => $messageChannel->id,
-        'channel_user_id' => $channelMember->channel_user_id,
-        'amount' => 10,
-        'start' => now()->subMonth(2),
-        'end' => now()->subMonth(),
-    ]);
+        ->stripe()
+        ->create([
+            'message_channel_id' => $messageChannel->id,
+            'channel_user_id' => $channelMember->channel_user_id,
+            'amount' => 10,
+            'start' => now()->subMonth(2),
+            'end' => now()->subMonth(),
+        ]);
 
     $transaction_id = date('YmdHis');
     $amount_spent = bcmul($price->amount, 1.03, 2);
@@ -82,7 +86,7 @@ test('auto renewal works for stripe', function() {
         'status' => 'succeeded',
         'id' => $transaction_id,
         'amount' => $amount_spent,
-    ]);    
+    ]);
 
     $this->artisan('flok:auto-renew-message-channel-subscription')->assertSuccessful();
 
@@ -99,7 +103,7 @@ test('auto renewal works for stripe', function() {
     ]);
 });
 
-test('auto renew works for wallet', function() {
+test('auto renew works for wallet', function () {
     $user = Models\User::factory()->create();
     $user->wallet()->create([
         'balance' => 5000,
@@ -115,15 +119,15 @@ test('auto renew works for wallet', function() {
         'interval_amount' => 1,
     ]);
     $memberSubscription = Models\MessageChannelMemberSubscription::factory()
-    ->create([
-        'message_channel_id' => $messageChannel->id,
-        'channel_user_id' => $channelMember->channel_user_id,
-        'flok_user_id' => $user->id,
-        'amount' => 10,
-        'start' => now()->subMonth(2),
-        'end' => now()->subMonth(),
-        'provider' => 'wallet',
-    ]);
+        ->create([
+            'message_channel_id' => $messageChannel->id,
+            'channel_user_id' => $channelMember->channel_user_id,
+            'flok_user_id' => $user->id,
+            'amount' => 10,
+            'start' => now()->subMonth(2),
+            'end' => now()->subMonth(),
+            'provider' => 'wallet',
+        ]);
 
     $this->artisan('flok:auto-renew-message-channel-subscription')->assertSuccessful();
 

@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 use App\Models;
 use Tests\MockData;
@@ -44,8 +44,8 @@ test('user can subscribe to channel', function () {
     stub_request("https://api.telegram.org/bot{$this->bot_token}/createChatInviteLink", [
         'ok' => 'true',
         'result' => [
-                'invite_link' => 'https://t.me/+5HEyzWnTw-lhYTk0'
-            ] 
+            'invite_link' => 'https://t.me/+5HEyzWnTw-lhYTk0'
+        ]
     ]);
 
     $total_amount = bcdiv($amount_spent, $naira_to_dollar->value, 2);
