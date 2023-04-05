@@ -7,7 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class TelegramInviteLinkMail extends Mailable
+class InviteLinkMail extends Mailable
 {
     use Queueable, SerializesModels;
     public $data;
@@ -29,11 +29,12 @@ class TelegramInviteLinkMail extends Mailable
      */
     public function build()
     {
-        $invite_message = "Please follow this link to join the telegram group you purchased on Flok";
-        return $this->view('emails.user.messageChannels.telegram-invite-link')->with([
+        $provider = ucwords($this->data['provider']);
+        $invite_message = "Please follow this link to join the {$provider} group you purchased on Flok";
+        return $this->view('emails.user.messageChannels.invite-link')->with([
             'invite_link' => $this->data['invite_link'],
             'name' => $this->data['name'],
             'invite_message' => $invite_message,
-        ])->subject('Telegram Invite Link');
+        ])->subject("{$provider} Invite Link");
     }
 }

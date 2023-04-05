@@ -11,7 +11,7 @@ use Illuminate\Queue\SerializesModels;
 use App\Models;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\MessageChannel\TelegramInviteLinkMail;
+use App\Mail\MessageChannel\InviteLinkMail;
 use Illuminate\Support\Str;
 use App\Constants\Constants;
 use App\Services\MessageChannels\Discord\Service as Discord;
@@ -141,9 +141,10 @@ class MessageChannelSubscription implements ShouldQueue
                 $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
                 if ($resp->ok == true) {
                     $invite_link = $resp->result->invite_link;
-                    Mail::to($this->data['email'])->send(new TelegramInviteLinkMail([
+                    Mail::to($this->data['email'])->send(new InviteLinkMail([
                         'invite_link' => $invite_link,
                         'name' => $this->data['name'],
+                        'provider' => $this->data['channel_provider']
                     ]));
                 }
             }
@@ -158,6 +159,7 @@ class MessageChannelSubscription implements ShouldQueue
                         $main_channel_id = $channel->id;
                     }
                 }
+
 
                 $invite = $discord->createGroupInvite($main_channel_id);
                 $invite_link = "https://discord.gg/{$invite}";
