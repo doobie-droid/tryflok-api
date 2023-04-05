@@ -32,6 +32,11 @@ class Service implements MessageChannelsInterface
         return $this->driver->getAccessToken($code);
     }
 
+    public function getGroup(string $group_id): \stdClass
+    {
+        return $this->driver->getGuild($group_id);
+    }
+
     public function getUserId(string $access_token): \stdClass
     {
         return $this->driver->getUserId($access_token);

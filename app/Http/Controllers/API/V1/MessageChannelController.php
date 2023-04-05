@@ -52,6 +52,7 @@ class MessageChannelController extends Controller
         try {
             $validator = Validator::make($request->all(), [
                 'group_name' => ['required', 'string'],
+                'group_id' => ['required_if:provider,discord', 'string'],
                 'provider' => ['required', 'string', 'in:telegram,discord,whatsapp'],
                 'type' => ['required', 'string', 'in:group,channel'],
                 'price' => ['required'],
@@ -65,36 +66,57 @@ class MessageChannelController extends Controller
             //retrieve group ID if provider is telegram
             $group_name = strtolower($request->group_name);
             $group_id = '';
-            if ($request->provider == 'telegram') {
-                $telegram = new Telegram;
-                $resp = $telegram->getUpdates();
-                if ($resp->ok == true && is_null($resp->result)) {
-                    return $this->respondBadRequest('Could not retrieve channel ID, make sure you send a message to the channel');
-                }
+            switch ($request->provider) {
+                case 'telegram':
+                    $telegram = new Telegram;
+                    $resp = $telegram->getUpdates();
+                    if ($resp->ok == true && is_null($resp->result)) {
+                        return $this->respondBadRequest('Could not retrieve channel ID, make sure you send a message to the channel');
+                    }
 
-                if ($request->type == 'group') {
-                    foreach ($resp->result as $results) {
-                        if (isset($results->message) && strtolower($results->message->chat->title) == $group_name) {
-                            $group_id = $results->message->chat->id;
-                            break;
+                    if ($request->type == 'group') {
+                        foreach ($resp->result as $results) {
+                            if (isset($results->message) && strtolower($results->message->chat->title) == $group_name) {
+                                $group_id = $results->message->chat->id;
+                                break;
+                            }
                         }
                     }
-                }
 
-                if ($request->type == 'channel') {
-                    foreach ($resp->result as $results) {
-                        if (isset($results->channel_post) && strtolower($results->channel_post->chat->title) == $group_name) {
-                            $group_id = $results->channel_post->chat->id;
-                            break;
+                    if ($request->type == 'channel') {
+                        foreach ($resp->result as $results) {
+                            if (isset($results->channel_post) && strtolower($results->channel_post->chat->title) == $group_name) {
+                                $group_id = $results->channel_post->chat->id;
+                                break;
+                            }
                         }
                     }
-                }
+                    break;
+                case 'discord':
+                    $discord = new Discord;
+                    $response = $discord->getGroup($request->group_id);
+
+                    if (!isset($response->id)) {
+
+                        return $this->respondBadRequest('Your id is invalid and the server does not exist');
+                    }
+
+                    $group_id = $response->id;
+                    $request->group_name = $response->name;
+                    break;
+                case 'whatsapp':
+                    echo "i equals 2";
+                    break;
+                default:
+                    return $this->respondBadRequest('Invalid provider specified');
             }
+
             if (is_null($group_id)) {
                 return $this->respondBadRequest('Could not retrieve group or channel ID, make sure you send a message to the group or channel');
             }
 
             $messageChannel = Models\MessageChannel::where('group_channel_id', $group_id)->first();
+
             if (is_null($messageChannel)) {
                 $messageChannel = Models\MessageChannel::create([
                     'group_channel_id' => $group_id,
@@ -173,7 +195,7 @@ class MessageChannelController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => ['required', 'string'],
                 'phone_number' => ['required', 'string'],
-                'email' => ['required', 'string', 'email', 'max:255'],
+                'email' => ['required', 'string', 'email', 'max:255', 'confirm'],
                 'provider' => ['required', 'string', 'in:flutterwave,stripe,wallet'],
                 'provider_response' => ['required'],
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
