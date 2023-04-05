@@ -46,7 +46,7 @@ class AutoRenewSubscription extends Command
             MessageChannelMemberSubscription::
                 where('status', 'active')
                 ->where('auto_renew', 1)
-                ->where('end', '<=', today())
+                ->where('end', '<=', now())
                 ->chunk(1000, function ($messageChannelMemberSubscriptions) {   
                 Log::info("dispatching job...");   
                 MessageChannelSubscriptionRenewalJob::dispatch($messageChannelMemberSubscriptions);

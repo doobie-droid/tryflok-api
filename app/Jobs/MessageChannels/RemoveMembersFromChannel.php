@@ -11,6 +11,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use App\Services\MessageChannels\Telegram\TelegramService as Telegram;
 use App\Models\MessageChannel;
+use App\Models;
 
 class RemoveMembersFromChannel implements ShouldQueue
 {
@@ -35,11 +36,12 @@ class RemoveMembersFromChannel implements ShouldQueue
     public function handle()
     {
         try {
+            Log::info("processing job...");
             $datas = $this->data;
             foreach($datas as $channelMemberSubscription) 
             {
                 $channel = MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
-                $channel_member = MessageChannelMember::
+                $channel_member = Models\MessageChannelMember::
                 where('message_channel_id', $channelMemberSubscription->message_channel_id)
                 ->where('channel_user_id', $channelMemberSubscription->channel_user_id)
                 ->first();
@@ -50,11 +52,11 @@ class RemoveMembersFromChannel implements ShouldQueue
                         $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
                         if ($resp->ok == true)
                             {   
-                                $channel_member = $channel_member->is_active = 0;
+                                $channel_member->is_active = 0;
                                 $channel_member->save();
 
-                                $channel_member_subscription = $channelMemberSubscription->status = 'inactive';
-                                $channel_member_subscription->save();
+                                $channelMemberSubscription->status = 'inactive';
+                                $channelMemberSubscription->save();
 
                                 Log::info('Member removed from group successfully');        
                             }
@@ -69,6 +71,7 @@ class RemoveMembersFromChannel implements ShouldQueue
                         continue 2;
                 }
             }
+            Log::info("job processed successfully");
         } catch (\Exception $exception) {
             Log::error($exception);
         }

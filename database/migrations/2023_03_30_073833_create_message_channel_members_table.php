@@ -22,7 +22,6 @@ class CreateMessageChannelMembersTable extends Migration
             $table->string('name');
             $table->string('email');
             $table->boolean('is_admin')->default(0);
-            $table->boolean('is_added_to_channel')->default(0);
             $table->boolean('is_active')->default(1);
             $table->softDeletes();
             $table->timestamps();
