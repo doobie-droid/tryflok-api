@@ -7,7 +7,6 @@ use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
 use Illuminate\Support\Facades\Log;
 use GuzzleHttp\Exception\ClientException;
-use GuzzleHttp\Exception\BadResponseException;
 
 
 class Client extends API
@@ -274,16 +273,15 @@ class Client extends API
     public function execute($httpMethod, $url, array $parameters = [])
     {
         try {
-            $request_type = $this->form_urlencoded ? 'form_params'  :  'json';
             if ($httpMethod == 'get') {
                 $results = $this->getClient()->{$httpMethod}($url);
             } else {
+                $request_type = $this->form_urlencoded ? 'form_params'  :  'json';
                 $results = $this->getClient()->{$httpMethod}($url, [$request_type => $parameters]);
             }
             $res  = json_decode((string) $results->getBody(), true);
             return response()->json($res)->getData();
-        } catch (BadResponseException $exception) {
-            dd($exception->getResponse()->getBody()->getContents());
+        } catch (ClientException $exception) {
             return response()->json([
                 'status' => false,
                 'status_code' => $exception->getCode(),
