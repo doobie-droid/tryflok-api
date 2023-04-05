@@ -1,12 +1,17 @@
-<?php 
+<?php
 
 use App\Models;
 use Tests\MockData;
 
-beforeEach(function() {
+beforeEach(function () {
     $this->user = Models\User::factory()->create();
-    $this->request = [
-        'group_name' => 'A telegram group',
+    $this->telegram_group_name = 'A telegram group';
+    $this->discord_group_name = 'A discord group';
+    $this->telegram_group_id = -123456789;
+    $this->discord_group_id =
+        "782173275102380033";
+    $this->telegram_request = [
+        'group_name' => $this->telegram_group_name,
         'provider' => 'telegram',
         'type' => 'group',
         'price' => [
@@ -14,48 +19,75 @@ beforeEach(function() {
         ],
         'currency' => 'USD',
     ];
+    $this->discord_request =   [
+        'group_name' => $this->discord_group_name,
+        "group_id" => $this->discord_group_id,
+        'provider' => 'discord',
+        'type' => 'group',
+        'price' => [
+            'amount' => 10,
+        ],
+        'currency' => 'USD',
+    ];
     $this->bot_token = config('messageChannels.providers.telegram.bot_token');
-    $this->group_id = -123456789;
-    $this->group_name = 'A telegram group';
 });
 
-test('create message channel works for telegram', function() {
+test('create message channel works for telegram', function () {
     $this->be($this->user);
     stub_request("https://api.telegram.org/bot{$this->bot_token}/getUpdates", [
-            'ok' => 'true',
-            'result' => [
-                [
+        'ok' => 'true',
+        'result' => [
+            [
                 'update_id' => 548119114,
                 'message' => [
                     'message_id' => 21,
                     'from' => [
                         'id' => 6077378613,
-                        'is_bot'=> false,
+                        'is_bot' => false,
                         'first_name' => 'Charles',
                         'last_name' => 'Agate',
                         'username' => 'the_charley'
                     ],
                     'chat' => [
-                        'id' => $this->group_id,
-                        'title' => $this->group_name,
+                        'id' => $this->telegram_group_id,
+                        'title' => $this->telegram_group_name,
                         'username' => 'newdumm',
                         'type' => 'supergroup'
                     ],
                 ]
-                ] 
-        ]      
+            ]
+        ]
     ]);
 
-    $response = $this->json('POST', '/api/v1/message-channels', $this->request);
+    $response = $this->json('POST', '/api/v1/message-channels', $this->telegram_request);
     $response->assertStatus(200)->assertJson([
         'message' => 'Channel creation was successful',
     ]);
 
     $this->assertDatabaseHas('message_channels', [
-        'group_channel_id' => $this->group_id,
-        'group_name' => $this->group_name,
+        'group_channel_id' => $this->telegram_group_id,
+        'group_name' => $this->telegram_group_name,
         'user_id' => $this->user->id,
-        'provider' => $this->request['provider'],
-        'type' => $this->request['type'],
+        'provider' => $this->telegram_request['provider'],
+        'type' => $this->telegram_request['type'],
+    ]);
+});
+
+test('create message channel works for discord', function () {
+    $this->be($this->user);
+    stub_request("https://discord.com/api/guilds/{$this->discord_group_id}", MockData\MessageChannel::getGuildDetails());
+
+    $response = $this->json('POST', '/api/v1/message-channels', $this->discord_request);
+    $response->assertStatus(200)->assertJson([
+        'message' => 'Channel creation was successful',
+    ]);
+
+    //the name of the group should reflect the name of the discord server
+    $this->assertDatabaseHas('message_channels', [
+        'group_channel_id' => $this->discord_group_id,
+        'group_name' => MockData\MessageChannel::getGuildDetails()['name'],
+        'user_id' => $this->user->id,
+        'provider' => $this->discord_request['provider'],
+        'type' => $this->discord_request['type'],
     ]);
 });

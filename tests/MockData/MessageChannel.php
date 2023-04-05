@@ -35,4 +35,22 @@ class MessageChannel
 
             ];
     }
+
+    public static function getGuildDetails(): array
+    {
+        return
+            [
+                "id" => "782173275102380033",
+                "name" => "doobie's server",
+                "owner_id" => "697338687502942279",
+                "roles" => [
+                    0 => [
+                        "id" => "782173275102380033",
+                        "name" => "@everyone",
+                        "description" => null,
+                        "permissions" => 104320577,
+                    ]
+                ],
+            ];
+    }
 }
