@@ -91,6 +91,7 @@ class MessageChannelSubscription implements ShouldQueue
             $channel_member = $this->data['message_channel']->members()
             ->where('message_channel_id', $this->data['message_channel']->id)
             ->where('channel_user_id', $this->data['channel_user_id'])
+            ->where('is_active', 1)
             ->first();
 
             if (is_null($channel_member)) {
@@ -111,6 +112,7 @@ class MessageChannelSubscription implements ShouldQueue
             $channel_subscription = Models\MessageChannelMemberSubscription::
             where('message_channel_id', $this->data['message_channel']->id)
             ->where('channel_user_id', $this->data['channel_user_id'])
+            ->where('status', 'active')
             ->first();
 
             if (is_null($channel_subscription)) {
