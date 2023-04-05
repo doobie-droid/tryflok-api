@@ -110,8 +110,7 @@ class MessageChannelController extends Controller
                 default:
                     return $this->respondBadRequest('Invalid provider specified');
             }
-
-            if (is_null($group_id)) {
+            if ($group_id == '') {
                 return $this->respondBadRequest('Could not retrieve group or channel ID, make sure you send a message to the group or channel');
             }
 
@@ -123,8 +122,6 @@ class MessageChannelController extends Controller
                     'group_name' => $request->group_name,
                     'user_id' => $user->id,
                     'provider' => $request->provider,
-                    'price' => $request->price,
-                    'currency' => $request->currency,
                     'type' => $request->type,
                 ]);
 
