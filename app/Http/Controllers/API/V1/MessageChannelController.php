@@ -34,7 +34,7 @@ class MessageChannelController extends Controller
 
             $response = $discord->getAccessToken($request->code);
 
-            if (!$response->access_token) {
+            if (!isset($response->access_token)) {
 
                 return $this->respondBadRequest('You have entered an invalid code');
             }

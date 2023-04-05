@@ -275,7 +275,11 @@ class Client extends API
     {
         try {
             $request_type = $this->form_urlencoded ? 'form_params'  :  'json';
-            $results = $this->getClient()->{$httpMethod}($url, [$request_type => $parameters]);
+            if ($httpMethod == 'get') {
+                $results = $this->getClient()->{$httpMethod}($url);
+            } else {
+                $results = $this->getClient()->{$httpMethod}($url, [$request_type => $parameters]);
+            }
             $res  = json_decode((string) $results->getBody(), true);
             return response()->json($res)->getData();
         } catch (BadResponseException $exception) {
@@ -283,7 +287,7 @@ class Client extends API
             return response()->json([
                 'status' => false,
                 'status_code' => $exception->getCode(),
-                'message' => $exception->getMessage(),
+                'message' => $exception->getResponse()->getBody()->getContents(),
             ])->getData();
         }
     }
