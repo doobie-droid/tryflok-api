@@ -12,12 +12,21 @@ class Test
     public function __construct()
     {
         $this->bot_token = config('messageChannels.providers.telegram.bot_token');
-        $this->base_url = "https://api.telegram.org/bot{$this->bot_token}/";
+        $this->base_url = "https://api.telegram.org/bot{$this->bot_token}";
     }
 
     public function sendMessage(string $chat_id, string $text): \stdClass
     {
         $key = "{$this->base_url}/sendMessage";
+
+        $response = json_decode((string) Cache::get($key), true);
+
+        return response()->json($response)->getData();
+    }
+
+    public function getUpdates(): \stdClass
+    {
+        $key = "{$this->base_url}/getUpdates";
 
         $response = json_decode((string) Cache::get($key), true);
 

@@ -22,7 +22,7 @@ class TelegramClient extends API
         return "https://api.telegram.org/bot{$this->bot_token}/";   
     }
 
-    public function getUpdates()
+    public function getUpdates(): \stdClass
     {
         return $this->_post('getUpdates');
     }
