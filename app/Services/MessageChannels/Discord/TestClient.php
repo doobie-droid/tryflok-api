@@ -144,10 +144,10 @@ class TestClient
         return $this->retrieveDataFromCache($key);
     }
 
-    public function getAllChannels(string $guild_id): \stdClass
+    public function getAllChannels(string $guild_id)
     {
 
-        $key = "{$this->base_url}guilds/{$guild_id}/channels}";
+        $key = "{$this->base_url}guilds/{$guild_id}/channels";
         return $this->retrieveDataFromCache($key);
     }
 

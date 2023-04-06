@@ -43,7 +43,7 @@ class Service implements MessageChannelsInterface
         return $this->driver->getUserId($access_token);
     }
 
-    public function getAllChannels(string $group_id): \stdClass
+    public function getAllChannels(string $group_id)
     {
         return $this->driver->getAllChannels($group_id);
     }

@@ -177,7 +177,7 @@ class Client extends API
         return $this->_get("channels/{$channel_id}");
     }
 
-    public function getAllChannels(string $guild_id): \stdClass
+    public function getAllChannels(string $guild_id)
     {
         return $this->_get("guilds/{$guild_id}/channels");
     }

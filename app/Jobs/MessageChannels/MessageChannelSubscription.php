@@ -134,37 +134,39 @@ class MessageChannelSubscription implements ShouldQueue
                     $channel_subscription->save();
                 }
             }
-
             //create an invite link
-            if ($this->data['channel_provider'] == 'telegram') {
-                $telegram = new Telegram;
-                $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
-                if ($resp->ok == true) {
+            switch ($this->data['channel_provider']) {
+                case 'telegram':
+                    $telegram = new Telegram;
+                    $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
                     $invite_link = $resp->result->invite_link;
-                    Mail::to($this->data['email'])->send(new InviteLinkMail([
-                        'invite_link' => $invite_link,
-                        'name' => $this->data['name'],
-                        'provider' => $this->data['channel_provider']
-                    ]));
-                }
-            }
-            if ($this->data['channel_provider'] == 'discord') {
-                $discord = new Discord;
-
-                $channels = $discord->getAllChannels($this->data['message_channel']->group_channel_id);
-                $text_channel_code = 4;
-                $highest_priority_channel = 0;
-                foreach ($channels as $channel) {
-                    if (($channel["type"] == $text_channel_code) && ($channel["position"] == $highest_priority_channel)) {
-                        $main_channel_id = $channel->id;
+                    break;
+                case 'discord':
+                    $discord = new Discord;
+                    $channels = $discord->getAllChannels($this->data['message_channel']->group_channel_id);
+                    $text_channel_code = 0;
+                    $highest_priority_channel = 0;
+                    foreach ($channels as $channel) {
+                        if (($channel->type == $text_channel_code) && ($channel->position == $highest_priority_channel)) {
+                            $main_channel_id = $channel->id;
+                            break;
+                        }
                     }
-                }
+                    $resp = $discord->createGroupInvite($main_channel_id);
+                    $resp->ok = true;
+                    $invite_link = "https://discord.gg/{$resp->code}";
+                    break;
+                default:
+                    Log::info('Invalid Provider');
+                    break;
+            }
 
-
-                $invite = $discord->createGroupInvite($main_channel_id);
-                $invite_link = "https://discord.gg/{$invite}";
-                //send invite via mail to user
-                $email_message = "You have been invited to join the server, your invite link is {$invite_link}";
+            if ($resp->ok == true) {
+                Mail::to($this->data['email'])->send(new InviteLinkMail([
+                    'invite_link' => $invite_link,
+                    'name' => $this->data['name'],
+                    'provider' => $this->data['channel_provider']
+                ]));
             }
         }
     }
