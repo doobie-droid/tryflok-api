@@ -3,7 +3,8 @@
 use App\Models;
 use Tests\MockData;
 use Illuminate\Support\Str;
-use App\Mail\MessageChannel\TelegramInviteLinkMail;
+use App\Mail\MessageChannel\InviteLinkMail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
@@ -53,6 +54,7 @@ test('user can subscribe to channel', function () {
         'name' => $user->name,
         'phone_number' => $user->phone_number,
         'email' => $user->email,
+        'email_confirmation' => $user->email,
         'expected_flk_amount' => 100,
         'provider' => 'flutterwave',
         'provider_response' => [
@@ -73,6 +75,10 @@ test('user can subscribe to channel', function () {
     ];
 
     $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+
+    $messageChannelMembers = Models\MessageChannelMember::all();
+    Log::info('this is where the contents of that table are:');
+    Log::info($messageChannelMembers);
     $this->assertDatabaseHas('message_channel_members', [
         'message_channel_id' => $messageChannel->id,
         'channel_user_id' => $request['channel_user_id'],
@@ -90,5 +96,5 @@ test('user can subscribe to channel', function () {
         'email' => $user->email,
     ]);
 
-    Mail::assertSent(TelegramInviteLinkMail::class);
+    Mail::assertSent(InviteLinkMail::class);
 });

@@ -192,7 +192,7 @@ class MessageChannelController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => ['required', 'string'],
                 'phone_number' => ['required', 'string'],
-                'email' => ['required', 'string', 'email', 'max:255', 'confirm'],
+                'email' => ['required', 'string', 'email', 'max:255', 'confirmed'],
                 'provider' => ['required', 'string', 'in:flutterwave,stripe,wallet'],
                 'provider_response' => ['required'],
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
