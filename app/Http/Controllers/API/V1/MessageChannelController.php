@@ -194,7 +194,7 @@ class MessageChannelController extends Controller
                 'phone_number' => ['required', 'string'],
                 'email' => ['required', 'string', 'email', 'max:255', 'confirmed'],
                 'provider' => ['required', 'string', 'in:flutterwave,stripe,wallet'],
-                'provider_response' => ['required'],
+                'provider_response' => ['required_if:provider,flutterwave,stripe'],
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
@@ -274,23 +274,24 @@ class MessageChannelController extends Controller
                     }
                     $total_amount_in_dollars = (float) $total_amount_in_dollars; //convert from creator dollars to flk
                     $total_amount_in_flk = (float) bcmul($total_amount_in_dollars, 100, 2);
-                    $wallet_balance = (float) $user()->wallet->balance;
+                    $wallet_balance = (float) $user->wallet->balance;
 
                     if ($total_amount_in_flk > $wallet_balance) {
                         return $this->respondBadRequest('Your wallet balance is too low to make this purchase. Please fund your wallet with Flok Cowries and try again.');
                     }
 
-                    $newWalletBalance = bcsub($user()->wallet->balance, $total_amount_in_flk, 2);
+                    $newWalletBalance = bcsub($user->wallet->balance, $total_amount_in_flk, 2);
                     $transaction = Models\WalletTransaction::create([
-                        'wallet_id' => $user()->wallet->id,
+                        'wallet_id' => $user->wallet->id,
                         'amount' => $total_amount_in_flk,
                         'balance' => $newWalletBalance,
                         'transaction_type' => 'deduct',
                         'details' => 'Deduct from wallet to pay for message channel subscription',
                     ]);
-                    $user()->wallet->balance = $newWalletBalance;
-                    $user()->wallet->save();
+                    $user->wallet->balance = $newWalletBalance;
+                    $user->wallet->save();
                     $payment_verified = true;
+                    break;
                 default:
                     return $this->respondBadRequest('Invalid provider specified');
             }

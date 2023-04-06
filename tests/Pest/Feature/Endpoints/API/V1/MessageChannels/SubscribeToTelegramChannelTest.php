@@ -99,3 +99,62 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
         'email' => $this->user->email,
     ]);
 });
+
+test('subscription works for wallet', function() {
+    $this->be($this->user);
+    $this->user->wallet()->create([
+        'balance' => 5000,
+    ]);
+    $messageChannel = Models\MessageChannel::factory()->telegram()->create();
+    $price = Models\Price::factory()->create([
+        'priceable_id' => $messageChannel->id,
+        'priceable_type' => 'message-channel',
+        'amount' => $this->amount,
+    ]);
+    stub_request("https://api.telegram.org/bot{$this->bot_token}/createChatInviteLink", [
+        'ok' => 'true',
+        'result' => [
+            'invite_link' => 'https://t.me/+5HEyzWnTw-lhYTk0'
+        ]
+    ]);
+
+    $request = [
+        'name' => $this->user->name,
+        'phone_number' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'email_confirmation' => $this->user->email,
+        'expected_flk_amount' => 100,
+        'provider' => 'wallet',
+        'channel_user_id' => '98765432',
+        'channel_provider' => 'telegram',
+        'auto_renew' => 'yes',
+        'items' => [
+            [
+                'id' => $messageChannel->id,
+                'price_amount' => $this->amount,
+                'price_id' => $price->id,
+                'price_interval' => 'monthly',
+                'price_interval_amount' => 1,
+            ]
+        ]
+    ];
+
+    $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+
+    $this->assertDatabaseHas('message_channel_members', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'phone' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'name' => $this->user->name,
+    ]);
+
+    $this->assertDatabaseHas('message_channel_member_subscriptions', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'amount' => $price->amount,
+        'flok_user_id' => $this->user->id,
+        'provider' => 'wallet',
+        'email' => $this->user->email,
+    ]);
+});
