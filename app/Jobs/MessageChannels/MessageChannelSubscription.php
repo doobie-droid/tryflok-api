@@ -42,7 +42,7 @@ class MessageChannelSubscription implements ShouldQueue
         foreach ($this->data['items'] as $item) {
             $flok_user_id = '';
             if ($this->data['provider'] == 'wallet') {
-                $flok_user_id = $data['flok_user']->id;
+                $flok_user_id = $this->data['flok_user']->id;
             }
 
             $price = Models\Price::where('id', $item['price_id'])->first();
