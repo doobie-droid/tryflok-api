@@ -13,7 +13,7 @@ test('User Id can be retrieved programmatically for Discord', function () {
 
     ];
 
-    $response = $this->json('POST', '/api/v1/message-channels/discord/get-user-id', $request);
+    $response = $this->json('POST', '/api/v1/message-channels/discord/user', $request);
 
     $response->assertStatus(200);
 });
@@ -26,7 +26,7 @@ test('User Id retrieval fails when invalid access code is entered', function () 
 
     ];
 
-    $response = $this->json('POST', '/api/v1/message-channels/discord/get-user-id', $request);
+    $response = $this->json('POST', '/api/v1/message-channels/discord/user', $request);
 
     $response->assertStatus(400);
 });
