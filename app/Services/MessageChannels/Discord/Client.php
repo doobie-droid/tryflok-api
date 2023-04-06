@@ -108,10 +108,14 @@ class Client extends API
         return $this->_put("guilds/{$guild_id}/members/{$user_id}", $data);
     }
 
-    public function removeGuildMember(string $guild_id, string $user_id): \stdClass
+    public function removeGuildMember(string $guild_id, string $user_id)
     {
-
-        return $this->_delete("guilds/{$guild_id}/members/{$user_id}");
+        $response =  $this->_delete("guilds/{$guild_id}/members/{$user_id}");
+        $arr = (array)$response;
+        if (!$arr) {
+            return response()->json(['status_code' => 204])->getData();
+        }
+        return response()->json(['status_code' => 400])->getData();
     }
 
 

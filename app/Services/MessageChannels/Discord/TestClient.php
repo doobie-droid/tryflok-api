@@ -82,10 +82,16 @@ class TestClient
         return $this->retrieveDataFromCache($key);
     }
 
-    public function removeGuildMember(string $guild_id, string $user_id): \stdClass
+    public function removeGuildMember(string $guild_id, string $user_id)
     {
         $key = "{$this->base_url}guilds/{$guild_id}/members/{$user_id}";
-        return $this->retrieveDataFromCache($key);
+        $response = $this->retrieveDataFromCache($key);
+        $arr = (array)$response;
+
+        if (!$arr) {
+            return response()->json(['status_code' => 204])->getData();
+        }
+        return response()->json(['status_code' => 400])->getData();
     }
 
 

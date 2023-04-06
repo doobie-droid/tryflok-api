@@ -13,7 +13,7 @@ beforeEach(function () {
     Mail::fake();
     $this->user = Models\User::factory()->create();
     $this->amount = 10;
-    $this->messageChannel = Models\MessageChannel::factory()->create();
+    $this->messageChannel = Models\MessageChannel::factory()->telegram()->create();
     $this->price = Models\Price::factory()->create([
         'priceable_id' => $this->messageChannel->id,
         'priceable_type' => 'message-channel',

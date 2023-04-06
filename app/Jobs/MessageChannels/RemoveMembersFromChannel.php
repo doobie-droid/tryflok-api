@@ -56,7 +56,7 @@ class RemoveMembersFromChannel implements ShouldQueue
                             $channelMemberSubscription->status = 'inactive';
                             $channelMemberSubscription->save();
 
-                            Log::info('Member removed from group successfully');
+                            Log::info('Member removed from telegram group successfully');
                         }
                         break;
                     case 'whatsapp':
@@ -71,7 +71,7 @@ class RemoveMembersFromChannel implements ShouldQueue
                             $channelMemberSubscription->status = 'inactive';
                             $channelMemberSubscription->save();
 
-                            Log::info('Member removed from group successfully');
+                            Log::info('Member removed from discord group successfully');
                         }
 
                         break;
