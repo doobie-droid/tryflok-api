@@ -81,6 +81,7 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
     ];
 
     $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('message_channel_members', [
         'message_channel_id' => $this->messageChannel->id,
@@ -135,6 +136,7 @@ test('subscription works for wallet', function() {
     ];
 
     $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('message_channel_members', [
         'message_channel_id' => $this->messageChannel->id,
