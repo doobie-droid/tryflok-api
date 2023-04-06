@@ -103,12 +103,6 @@ test('subscription works for wallet', function() {
     $this->user->wallet()->create([
         'balance' => 5000,
     ]);
-    $messageChannel = Models\MessageChannel::factory()->discord()->create();
-    $price = Models\Price::factory()->create([
-        'priceable_id' => $messageChannel->id,
-        'priceable_type' => 'message-channel',
-        'amount' => $this->amount,
-    ]);
     
     stub_request("https://discord.com/api/guilds/{$this->messageChannel->group_channel_id}/channels", MockData\MessageChannel::getDiscordChannels());
     $discord_channel_id = MockData\MessageChannel::getDiscordChannels()[1]["id"];
@@ -126,9 +120,9 @@ test('subscription works for wallet', function() {
         'auto_renew' => 'yes',
         'items' => [
             [
-                'id' => $messageChannel->id,
+                'id' => $this->messageChannel->id,
                 'price_amount' => $this->amount,
-                'price_id' => $price->id,
+                'price_id' => $this->price->id,
                 'price_interval' => 'monthly',
                 'price_interval_amount' => 1,
             ]
@@ -138,7 +132,7 @@ test('subscription works for wallet', function() {
     $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
 
     $this->assertDatabaseHas('message_channel_members', [
-        'message_channel_id' => $messageChannel->id,
+        'message_channel_id' => $this->messageChannel->id,
         'channel_user_id' => $request['channel_user_id'],
         'phone' => $this->user->phone_number,
         'email' => $this->user->email,
@@ -146,9 +140,9 @@ test('subscription works for wallet', function() {
     ]);
 
     $this->assertDatabaseHas('message_channel_member_subscriptions', [
-        'message_channel_id' => $messageChannel->id,
+        'message_channel_id' => $this->messageChannel->id,
         'channel_user_id' => $request['channel_user_id'],
-        'amount' => $price->amount,
+        'amount' => $this->price->amount,
         'flok_user_id' => $this->user->id,
         'provider' => 'wallet',
         'email' => $this->user->email,
