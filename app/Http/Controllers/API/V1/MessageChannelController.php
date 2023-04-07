@@ -198,7 +198,7 @@ class MessageChannelController extends Controller
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
-                'expected_flk_amount' => ['required', 'integer', 'min:1'],
+                // 'expected_flk_amount' => ['required', 'integer', 'min:1'],
                 'channel_user_id' => ['required_if:channel_provider,telegram,discord', 'string'],
                 'channel_provider' => ['required', 'string', 'in:telegram,discord'],
                 'auto_renew' => ['required', 'string', 'in:yes,no'],
@@ -230,7 +230,7 @@ class MessageChannelController extends Controller
             $amount_in_dollars = 0;
             $fee = 0;
             $actual_flk_based_on_amount = 0;
-            $expected_flk_based_on_channel_price = bcdiv($total_amount_in_dollars, 1.03, 2) * 100;
+            $expected_flk_based_on_channel_price = bcmul($total_amount_in_dollars, 1.03, 2) * 100;
             $provider_id = '';
             $card_token = '';
             $customer_id = '';
@@ -303,7 +303,7 @@ class MessageChannelController extends Controller
             if ($request->provider == 'flutterwave' || $request->provider == 'stripe') {
                 $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
                 $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
-                if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
+                if ($actual_flk_based_on_amount < $min_variation || $actual_flk_based_on_amount > $max_variation) {
                     return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
                 }
             }
