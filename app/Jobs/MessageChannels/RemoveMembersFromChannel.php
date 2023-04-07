@@ -48,7 +48,7 @@ class RemoveMembersFromChannel implements ShouldQueue
                 switch ($channel->provider) {
                     case 'telegram':
                         $telegram = new Telegram;
-                        $resp = $telegram->kickChatMember($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
+                        $resp = $telegram->removeUserFromGroup($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
                         if ($resp->ok == true) {
                             $channel_member->is_active = 0;
                             $channel_member->save();
