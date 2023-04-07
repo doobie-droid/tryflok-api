@@ -227,7 +227,7 @@ class TestClient
         return $this->retrieveDataFromCache($key);
     }
 
-    public function createChannelInvite(string $channel_id, int $expires_after_in_hrs = 24, int $max_number_of_uses = 0): \stdClass
+    public function createChannelInvite(string $channel_id, int $expires_after_in_hrs = 24, int $max_number_of_uses = 1): \stdClass
     {
         $key = "{$this->base_url}channels/{$channel_id}/invites";
         return $this->retrieveDataFromCache($key);
