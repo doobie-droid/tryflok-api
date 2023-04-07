@@ -45,15 +45,6 @@ class TelegramClient extends API
         return $this->_post('setChatDescription', $data);
     }
 
-    // public function addChatMember(string $chat_id, string $user_id): \stdClass
-    // {
-    //     $data = [
-    //         'chat_id' => $chat_id,
-    //         'user_id' => $user_id,
-    //     ];
-    //     return $this->_post('addChatMember', $data);
-    // }
-
     public function kickChatMember(string $chat_id, string $user_id): \stdClass
     {
         $data = [
