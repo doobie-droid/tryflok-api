@@ -259,7 +259,7 @@ class Client extends API
         return $this->_get("channels/{$channel_id}/invites");
     }
 
-    public function createChannelInvite(string $channel_id, int $expires_after_in_hrs = 24, int $max_number_of_uses = 0): \stdClass
+    public function createChannelInvite(string $channel_id, int $expires_after_in_hrs = 24, int $max_number_of_uses = 1): \stdClass
     {
         $data = [
             "max_age" => $expires_after_in_hrs * 60 * 60,

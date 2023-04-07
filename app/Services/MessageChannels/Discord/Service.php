@@ -51,9 +51,9 @@ class Service implements MessageChannelsInterface
         return $this->driver->createChannel($group_id, $name);
     }
 
-    public function createGroupInvite(string $group_id, int $expires_after_in_hrs = 168, int $max_number_of_uses = 2)
+    public function createInviteLink(string $group_id): \stdClass
     {
-        return $this->driver->createChannelInvite($group_id, $expires_after_in_hrs, $max_number_of_uses);
+        return $this->driver->createChannelInvite($group_id, 168, 1);
     }
 
     public function addUserToGroup(string $group_id, string $user_id, string $user_access_token): \stdClass
