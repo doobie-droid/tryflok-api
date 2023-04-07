@@ -152,7 +152,7 @@ class MessageChannelSubscription implements ShouldQueue
                             break;
                         }
                     }
-                    $resp = $discord->createGroupInvite($main_channel_id);
+                    $resp = $discord->createInviteLink($main_channel_id);
                     $resp->ok = true;
                     $invite_link = "https://discord.gg/{$resp->code}";
                     break;
