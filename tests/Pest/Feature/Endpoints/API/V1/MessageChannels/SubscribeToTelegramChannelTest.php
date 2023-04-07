@@ -61,7 +61,6 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
         'phone_number' => $this->user->phone_number,
         'email' => $this->user->email,
         'email_confirmation' => $this->user->email,
-        // 'expected_flk_amount' => 100,
         'provider' => 'flutterwave',
         'provider_response' => [
             'transaction_id' => $this->transaction_id,
@@ -119,7 +118,6 @@ test('subscription works for wallet', function() {
         'phone_number' => $this->user->phone_number,
         'email' => $this->user->email,
         'email_confirmation' => $this->user->email,
-        // 'expected_flk_amount' => 100,
         'provider' => 'wallet',
         'channel_user_id' => '98765432',
         'channel_provider' => 'telegram',

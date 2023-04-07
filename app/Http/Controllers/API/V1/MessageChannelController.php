@@ -149,43 +149,6 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function createChatInviteLink(Request $request)
-    {
-        try {
-            $validator = Validator::make($request->all(), [
-                'chat_id' => ['required_if:provider,telegram', 'string'],
-                'provider' => ['required', 'string'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            switch ($request->provider) {
-                case 'telegram':
-                    $telegram = new Telegram;
-                    $resp = $telegram->createChatInviteLink($request->chat_id);
-                    if ($resp->ok == true) {
-                        return $this->respondWithSuccess('Chat link created successfully', [
-                            'invite_link' => $resp->result->invite_link,
-                        ]);
-                    }
-                    break;
-                case 'whatsapp':
-
-                    break;
-                case 'facebook':
-
-                    break;
-                default:
-                    return $this->respondBadRequest('Invalid provider specified');
-            }
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
-    }
-
     public function subscribeToChannel(Request $request)
     {
         try {
@@ -198,7 +161,6 @@ class MessageChannelController extends Controller
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
-                // 'expected_flk_amount' => ['required', 'integer', 'min:1'],
                 'channel_user_id' => ['required_if:channel_provider,telegram,discord', 'string'],
                 'channel_provider' => ['required', 'string', 'in:telegram,discord'],
                 'auto_renew' => ['required', 'string', 'in:yes,no'],
