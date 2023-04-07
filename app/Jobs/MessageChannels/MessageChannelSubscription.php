@@ -138,7 +138,7 @@ class MessageChannelSubscription implements ShouldQueue
             switch ($this->data['channel_provider']) {
                 case 'telegram':
                     $telegram = new Telegram;
-                    $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
+                    $resp = $telegram->createInviteLink($this->data['message_channel']->group_channel_id); //this limits members that can join group to 1, and there is no need to accept
                     $invite_link = $resp->result->invite_link;
                     break;
                 case 'discord':
