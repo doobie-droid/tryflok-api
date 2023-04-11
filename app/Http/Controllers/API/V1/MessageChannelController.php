@@ -114,29 +114,26 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('Could not retrieve group or channel ID, make sure you send a message to the group or channel');
             }
 
-            $messageChannel = Models\MessageChannel::where('group_channel_id', $group_id)->first();
+            $messageChannel = Models\MessageChannel::create([
+                'group_channel_id' => $group_id,
+                'group_name' => $request->group_name,
+                'user_id' => $user->id,
+                'provider' => $request->provider,
+                'type' => $request->type,
+            ]);
 
-            if (is_null($messageChannel)) {
-                $messageChannel = Models\MessageChannel::create([
-                    'group_channel_id' => $group_id,
-                    'group_name' => $request->group_name,
-                    'user_id' => $user->id,
-                    'provider' => $request->provider,
-                    'type' => $request->type,
-                ]);
+            $messageChannel->prices()->create([
+                'amount' => $request->price['amount'],
+                'interval' => 'monthly',
+                'interval_amount' => 1,
+            ]);
 
-                $messageChannel->prices()->create([
-                    'amount' => $request->price['amount'],
-                    'interval' => 'monthly',
-                    'interval_amount' => 1,
-                ]);
-
-                $messageChannel->benefactors()->create([
-                    'user_id' => $user->id,
-                    'share' => 100,
-                ]);
-            }
-            $messageChannel = $messageChannel
+            $messageChannel->benefactors()->create([
+                'user_id' => $user->id,
+                'share' => 100,
+            ]);
+            
+            $messageChannel = Models\MessageChannel::where('id', $messageChannel->id)
                 ->eagerLoadBaseRelations()
                 ->first();
 
