@@ -33,7 +33,7 @@ class MessageChannelController extends Controller
 
             if (!isset($response->access_token)) {
 
-                return $this->respondBadRequest('You have entered an invalid code');
+                return $this->respondBadRequest($response->message);
             }
             $user_id = $discord->getUserId($response->access_token);
             return $this->respondWithSuccess('User Id has been retrieved  successfully', [
@@ -133,7 +133,7 @@ class MessageChannelController extends Controller
                 'user_id' => $user->id,
                 'share' => 100,
             ]);
-            
+
             $messageChannel = Models\MessageChannel::where('id', $messageChannel->id)
                 ->eagerLoadBaseRelations()
                 ->first();
