@@ -53,6 +53,7 @@ class MessageChannelController extends Controller
             $validator = Validator::make($request->all(), [
                 'group_name' => ['required', 'string'],
                 'group_id' => ['required_if:provider,discord', 'string'],
+                'channel_user_id' => ['required_if:provider,telegram', 'string'],
                 'provider' => ['required', 'string', 'in:telegram,discord,whatsapp'],
                 'type' => ['required', 'string', 'in:group,channel'],
                 'price' => ['required'],
@@ -76,7 +77,7 @@ class MessageChannelController extends Controller
 
                     if ($request->type == 'group') {
                         foreach ($resp->result as $results) {
-                            if (isset($results->message) && strtolower($results->message->chat->title) == $group_name) {
+                            if (isset($results->message) && strtolower($results->message->chat->title) == $group_name && $results->message->from->id == $request->channel_user_id) {
                                 $group_id = $results->message->chat->id;
                                 break;
                             }
@@ -85,8 +86,8 @@ class MessageChannelController extends Controller
 
                     if ($request->type == 'channel') {
                         foreach ($resp->result as $results) {
-                            if (isset($results->channel_post) && strtolower($results->channel_post->chat->title) == $group_name) {
-                                $group_id = $results->channel_post->chat->id;
+                            if (isset($results->my_chat_member) && strtolower($results->my_chat_member->chat->title) == $group_name && $results->my_chat_member->from->id == $request->channel_user_id) {
+                                $group_id = $results->my_chat_member->chat->id;
                                 break;
                             }
                         }

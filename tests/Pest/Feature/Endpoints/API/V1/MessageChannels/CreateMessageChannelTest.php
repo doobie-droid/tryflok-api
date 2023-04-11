@@ -8,11 +8,13 @@ beforeEach(function () {
     $this->telegram_group_name = 'A telegram group';
     $this->discord_group_name = 'A discord group';
     $this->telegram_group_id = -123456789;
+    $this->telegram_channel_user_id = '6077378613';
     $this->discord_group_id =
         "782173275102380033";
     $this->telegram_request = [
         'group_name' => $this->telegram_group_name,
         'provider' => 'telegram',
+        'channel_user_id' => $this->telegram_channel_user_id,
         'type' => 'group',
         'price' => [
             'amount' => 10,
@@ -42,7 +44,7 @@ test('create message channel works for telegram', function () {
                 'message' => [
                     'message_id' => 21,
                     'from' => [
-                        'id' => 6077378613,
+                        'id' => $this->telegram_channel_user_id,
                         'is_bot' => false,
                         'first_name' => 'Charles',
                         'last_name' => 'Agate',
