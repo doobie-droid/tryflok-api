@@ -4,7 +4,7 @@ namespace App\Services\MessageChannels;
 
 interface MessageChannelsInterface
 {
-    // public function addUserToChannel(string $chat_id, string $user_id);
-    // public function removeUserFromChannel(string $chat_id, string $user_id);
-    // public function sendMessage(string $chat_id, string $text);
+    public function removeUserFromGroup(string $group_id, string $user_id);
+
+    public function createInviteLink(string $group_id);
 }

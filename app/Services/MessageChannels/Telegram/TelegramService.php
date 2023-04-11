@@ -34,12 +34,7 @@ class TelegramService implements MessageChannelsInterface
         return $this->driver->setChatDescription($chat_id, $description);
     }
 
-    // public function addChatMember(string $chat_id, string $user_id): \stdClass
-    // {
-    //     return $this->driver->addChatMember($chat_id, $user_id);
-    // }
-
-    public function kickChatMember(string $chat_id, string $user_id): \stdClass
+    public function removeUserFromGroup(string $chat_id, string $user_id): \stdClass
     {
         return $this->driver->kickChatMember($chat_id, $user_id);
     }
@@ -114,9 +109,9 @@ class TelegramService implements MessageChannelsInterface
         return $this->driver->promoteChatMember($chat_id, $user_id);
     }
 
-    public function createChatInviteLink(string $chat_id, string $member_limit): \stdClass
+    public function createInviteLink(string $chat_id): \stdClass
     {
-        return $this->driver->createChatInviteLink($chat_id, $member_limit);
+        return $this->driver->createChatInviteLink($chat_id, 1);
     }
 
     public function approveChatJoinRequest(string $chat_id, string $user_id): \stdClass

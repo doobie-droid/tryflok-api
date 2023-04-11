@@ -12,7 +12,7 @@ beforeEach(function () {
     $this->bot_token = config('messageChannels.providers.telegram.bot_token');
     Mail::fake();
     $this->user = Models\User::factory()->create();
-    $this->amount = 10;
+    $this->amount = 1;
     $this->messageChannel = Models\MessageChannel::factory()->telegram()->create();
     $this->price = Models\Price::factory()->create([
         'priceable_id' => $this->messageChannel->id,
@@ -26,6 +26,12 @@ beforeEach(function () {
     $this->amount_spent = $this->channel_price_in_naira * 1.03;
     $this->fee_in_naira = bcmul($this->amount_spent, .015, 2);
     $this->card_token = 2323232323;
+    stub_request("https://api.telegram.org/bot{$this->bot_token}/createChatInviteLink", [
+        'ok' => 'true',
+        'result' => [
+            'invite_link' => 'https://t.me/+5HEyzWnTw-lhYTk0'
+        ]
+    ]);
 });
 
 
@@ -48,12 +54,6 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
         ],
     ]);
 
-    stub_request("https://api.telegram.org/bot{$this->bot_token}/createChatInviteLink", [
-        'ok' => 'true',
-        'result' => [
-            'invite_link' => 'https://t.me/+5HEyzWnTw-lhYTk0'
-        ]
-    ]);
 
     $total_amount = bcdiv($this->amount_spent, $this->naira_to_dollar->value, 2);
     $request = [
@@ -61,7 +61,6 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
         'phone_number' => $this->user->phone_number,
         'email' => $this->user->email,
         'email_confirmation' => $this->user->email,
-        'expected_flk_amount' => 100,
         'provider' => 'flutterwave',
         'provider_response' => [
             'transaction_id' => $this->transaction_id,
@@ -81,6 +80,7 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
     ];
 
     $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('message_channel_members', [
         'message_channel_id' => $this->messageChannel->id,
@@ -96,6 +96,121 @@ test('user can subscribe to telegram channel via Flutterwave', function () {
         'amount' => $this->price->amount,
         'card_token' => $this->card_token,
         'provider' => 'flutterwave',
+        'email' => $this->user->email,
+    ]);
+});
+
+test('subscription works for wallet', function () {
+    $this->be($this->user);
+    $this->user->wallet()->create([
+        'balance' => 5000,
+    ]);
+
+
+
+    $request = [
+        'name' => $this->user->name,
+        'phone_number' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'email_confirmation' => $this->user->email,
+        'provider' => 'wallet',
+        'channel_user_id' => '98765432',
+        'channel_provider' => 'telegram',
+        'auto_renew' => 'yes',
+        'items' => [
+            [
+                'id' => $this->messageChannel->id,
+                'price_amount' => $this->amount,
+                'price_id' => $this->price->id,
+                'price_interval' => 'monthly',
+                'price_interval_amount' => 1,
+            ]
+        ]
+    ];
+
+    $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+    $response->assertStatus(200);
+
+    $this->assertDatabaseHas('message_channel_members', [
+        'message_channel_id' => $this->messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'phone' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'name' => $this->user->name,
+    ]);
+
+    $this->assertDatabaseHas('message_channel_member_subscriptions', [
+        'message_channel_id' => $this->messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'amount' => $this->price->amount,
+        'flok_user_id' => $this->user->id,
+        'provider' => 'wallet',
+        'email' => $this->user->email,
+    ]);
+});
+
+test('user can subscribe to telegram channel via Stripe', function () {
+
+    $id = 'cus_' . date('YmdHis');
+    $channel_price_in_cents = $this->price->amount * 100;
+    $amount_spent = $channel_price_in_cents * 1.03;
+    stub_request("https://api.stripe.com/v1/customers", [
+        'id' => $id,
+        'email' => $this->user->email,
+    ]);
+
+    stub_request("https://api.stripe.com/v1/charges", [
+        'id' => $id,
+        'status' => 'succeeded',
+        'paid' => true,
+        'amount' => (int) ($amount_spent),
+    ]);
+
+
+
+    $total_amount = bcdiv($this->amount_spent, $this->naira_to_dollar->value, 2);
+    $request = [
+        'name' => $this->user->name,
+        'phone_number' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'email_confirmation' => $this->user->email,
+        // 'expected_flk_amount' => 100,
+        'provider' => 'stripe',
+        'amount_in_cents' => (int) ($amount_spent),
+        'provider_response' => [
+            'id' => $id,
+        ],
+        'channel_user_id' => '98765432',
+        'channel_provider' => 'telegram',
+        'auto_renew' => 'yes',
+        'items' => [
+            [
+                'id' => $this->messageChannel->id,
+                'price_amount' => $this->amount,
+                'price_id' => $this->price->id,
+                'price_interval' => 'monthly',
+                'price_interval_amount' => 1,
+            ]
+        ]
+    ];
+
+    $response = $this->json('POST', '/api/v1/message-channels/subscriptions', $request);
+    $response->assertStatus(200);
+
+    $this->assertDatabaseHas('message_channel_members', [
+        'message_channel_id' => $this->messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'phone' => $this->user->phone_number,
+        'email' => $this->user->email,
+        'name' => $this->user->name,
+    ]);
+
+    $this->assertDatabaseHas('message_channel_member_subscriptions', [
+        'message_channel_id' => $this->messageChannel->id,
+        'channel_user_id' => $request['channel_user_id'],
+        'amount' => $this->price->amount,
+        'customer_id' => $id,
+        'provider' => 'stripe',
         'email' => $this->user->email,
     ]);
 });

@@ -42,7 +42,7 @@ class MessageChannelSubscription implements ShouldQueue
         foreach ($this->data['items'] as $item) {
             $flok_user_id = '';
             if ($this->data['provider'] == 'wallet') {
-                $flok_user_id = $data['flok_user']->id;
+                $flok_user_id = $this->data['flok_user']->id;
             }
 
             $price = Models\Price::where('id', $item['price_id'])->first();
@@ -138,7 +138,7 @@ class MessageChannelSubscription implements ShouldQueue
             switch ($this->data['channel_provider']) {
                 case 'telegram':
                     $telegram = new Telegram;
-                    $resp = $telegram->createChatInviteLink($this->data['message_channel']->group_channel_id, 1); //this limits members that can join group to 1, and there is no need to accept
+                    $resp = $telegram->createInviteLink($this->data['message_channel']->group_channel_id); //this limits members that can join group to 1, and there is no need to accept
                     $invite_link = $resp->result->invite_link;
                     break;
                 case 'discord':
@@ -152,7 +152,7 @@ class MessageChannelSubscription implements ShouldQueue
                             break;
                         }
                     }
-                    $resp = $discord->createGroupInvite($main_channel_id);
+                    $resp = $discord->createInviteLink($main_channel_id);
                     $resp->ok = true;
                     $invite_link = "https://discord.gg/{$resp->code}";
                     break;

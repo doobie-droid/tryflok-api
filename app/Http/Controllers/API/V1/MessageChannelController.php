@@ -149,43 +149,6 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function createChatInviteLink(Request $request)
-    {
-        try {
-            $validator = Validator::make($request->all(), [
-                'chat_id' => ['required_if:provider,telegram', 'string'],
-                'provider' => ['required', 'string'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            switch ($request->provider) {
-                case 'telegram':
-                    $telegram = new Telegram;
-                    $resp = $telegram->createChatInviteLink($request->chat_id);
-                    if ($resp->ok == true) {
-                        return $this->respondWithSuccess('Chat link created successfully', [
-                            'invite_link' => $resp->result->invite_link,
-                        ]);
-                    }
-                    break;
-                case 'whatsapp':
-
-                    break;
-                case 'facebook':
-
-                    break;
-                default:
-                    return $this->respondBadRequest('Invalid provider specified');
-            }
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
-    }
-
     public function subscribeToChannel(Request $request)
     {
         try {
@@ -194,11 +157,10 @@ class MessageChannelController extends Controller
                 'phone_number' => ['required', 'string'],
                 'email' => ['required', 'string', 'email', 'max:255', 'confirmed'],
                 'provider' => ['required', 'string', 'in:flutterwave,stripe,wallet'],
-                'provider_response' => ['required'],
+                'provider_response' => ['required_if:provider,flutterwave,stripe'],
                 'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
                 'provider_response.id' => ['required_if:provider,stripe', 'string'],
                 'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
-                'expected_flk_amount' => ['required', 'integer', 'min:1'],
                 'channel_user_id' => ['required_if:channel_provider,telegram,discord', 'string'],
                 'channel_provider' => ['required', 'string', 'in:telegram,discord'],
                 'auto_renew' => ['required', 'string', 'in:yes,no'],
@@ -230,7 +192,7 @@ class MessageChannelController extends Controller
             $amount_in_dollars = 0;
             $fee = 0;
             $actual_flk_based_on_amount = 0;
-            $expected_flk_based_on_channel_price = bcdiv($total_amount_in_dollars, 1.03, 2) * 100;
+            $expected_flk_based_on_channel_price = bcmul($total_amount_in_dollars, 1.03, 2) * 100;
             $provider_id = '';
             $card_token = '';
             $customer_id = '';
@@ -274,23 +236,24 @@ class MessageChannelController extends Controller
                     }
                     $total_amount_in_dollars = (float) $total_amount_in_dollars; //convert from creator dollars to flk
                     $total_amount_in_flk = (float) bcmul($total_amount_in_dollars, 100, 2);
-                    $wallet_balance = (float) $user()->wallet->balance;
+                    $wallet_balance = (float) $user->wallet->balance;
 
                     if ($total_amount_in_flk > $wallet_balance) {
                         return $this->respondBadRequest('Your wallet balance is too low to make this purchase. Please fund your wallet with Flok Cowries and try again.');
                     }
 
-                    $newWalletBalance = bcsub($user()->wallet->balance, $total_amount_in_flk, 2);
+                    $newWalletBalance = bcsub($user->wallet->balance, $total_amount_in_flk, 2);
                     $transaction = Models\WalletTransaction::create([
-                        'wallet_id' => $user()->wallet->id,
+                        'wallet_id' => $user->wallet->id,
                         'amount' => $total_amount_in_flk,
                         'balance' => $newWalletBalance,
                         'transaction_type' => 'deduct',
                         'details' => 'Deduct from wallet to pay for message channel subscription',
                     ]);
-                    $user()->wallet->balance = $newWalletBalance;
-                    $user()->wallet->save();
+                    $user->wallet->balance = $newWalletBalance;
+                    $user->wallet->save();
                     $payment_verified = true;
+                    break;
                 default:
                     return $this->respondBadRequest('Invalid provider specified');
             }
@@ -302,7 +265,7 @@ class MessageChannelController extends Controller
             if ($request->provider == 'flutterwave' || $request->provider == 'stripe') {
                 $min_variation = $expected_flk_based_on_channel_price - bcmul($expected_flk_based_on_channel_price, .03, 2);
                 $max_variation = $expected_flk_based_on_channel_price + bcmul($expected_flk_based_on_channel_price, .03, 2);
-                if ($actual_flk_based_on_amount < $min_variation || $request->expected_flk_amount > $max_variation) {
+                if ($actual_flk_based_on_amount < $min_variation || $actual_flk_based_on_amount > $max_variation) {
                     return $this->respondBadRequest("Flok Cowrie conversion is not correct. Expects +/-3% of {$expected_flk_based_on_channel_price} based on channel price [{$total_amount_in_dollars}] but got {$actual_flk_based_on_amount} from amount paid [{$amount_in_dollars}]");
                 }
             }
