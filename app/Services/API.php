@@ -20,7 +20,6 @@ abstract class API implements APIInterface
 
     public function __construct()
     {
-
     }
 
     public function baseUrl()
@@ -94,9 +93,9 @@ abstract class API implements APIInterface
             return response()->json($res)->getData();
         } catch (ClientException $exception) {
             return response()->json([
-               'status' => false,
-               'status_code' => $exception->getCode(),
-               'message' => $exception->getMessage(),
+                'status' => false,
+                'status_code' => $exception->getCode(),
+                'message' => $exception->getMessage(),
             ])->getData();
         }
     }

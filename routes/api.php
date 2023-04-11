@@ -3,6 +3,9 @@
 use App\Http\Controllers\API\V1\Admin\ContentController;
 use Illuminate\Support\Facades\Route;
 
+use App\Services\MessageChannels\WhatsApp\WhatsAppService as WhatsApp;
+use Illuminate\Support\Facades\Log;
+
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -15,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
-    
+
     Route::group(['prefix' => 'auth', 'namespace' => 'Auth'], function () {
         Route::post('register', 'AuthController@register')->name('register');
         Route::post('login', 'AuthController@login')->name('login');
@@ -38,7 +41,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
 
         Route::patch('{id}/live', 'ContentController@joinLive')->name('join-live');
         Route::patch('{id}/leave-live', 'ContentController@leaveLive')->name('leave-live');
-        
+
         Route::post('{id}/views', 'ContentController@addViews');
         Route::get('{id}', 'ContentController@show')->name('show-content');
         Route::get('{id}/reviews', 'ContentController@listReviews');
@@ -66,7 +69,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
     });
 
     Route::group(['prefix' => 'reviews'], function () {
-        Route::post('/', 'ReviewController@create')->name('create-review');    
+        Route::post('/', 'ReviewController@create')->name('create-review');
         Route::get('{id}/reviews', 'ReviewController@listReviews');
     });
 
@@ -82,8 +85,8 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
     });
 
     Route::group(['prefix' => 'polls'], function () {
-       Route::post('{id}/vote', 'ContentPollController@votePoll')->name('vote-poll');
-       Route::get('{id}', 'ContentPollController@get')->name('get-poll');
+        Route::post('{id}/vote', 'ContentPollController@votePoll')->name('vote-poll');
+        Route::get('{id}', 'ContentPollController@get')->name('get-poll');
     });
 
     Route::group(['prefix' => 'payments'], function () {
@@ -113,6 +116,11 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
     Route::group(['prefix' => 'assets'], function () {
         Route::post('/', 'AssetController@uploadFile');
         Route::post('/nft', 'AssetController@uploadNft');
+    });
+
+    Route::group(['prefix' => 'message-channels'], function () {
+        Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
+        Route::post('discord/user', 'MessageChannelController@getUserId')->name('get-discord-access-token');
     });
 });
 
@@ -222,7 +230,7 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::patch('{id}/contribute-to-challenge', 'ContentController@contributeToChallenge')->name('contribute-to-challenge');
             Route::patch('{id}/vote-on-challenge', 'ContentController@voteOnChallenge')->name('vote-on-challenge');
             Route::post('{id}/attach-media', 'ContentController@attachMediaToContent');
-            Route::post('{id}/poll', 'ContentPollController@createPoll')->name('create-poll');                                                                                                                                                                                                                                                                                                                                                                  
+            Route::post('{id}/poll', 'ContentPollController@createPoll')->name('create-poll');
 
             Route::post('/youtube-migrate', 'ContentController@youtubeMigrate')->name('youtube-migrate');
 
@@ -230,7 +238,7 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::post('{id}/like', 'ContentController@likeContent')->name('like-content');
             Route::delete('{id}/like', 'ContentController@unlikeContent')->name('unlike-content');
 
-            Route::post('{id}/comments', 'ContentCommentController@createContentComment')->name('create-content-comment');    
+            Route::post('{id}/comments', 'ContentCommentController@createContentComment')->name('create-content-comment');
             Route::post('/anonymous-purchase-link', 'AnonymousPurchaseController@linkAnonymousPurchase')->name('link-anonymous-purchase-to-user');
         });
         Route::group(['prefix' => 'content-comments'], function () {
@@ -252,7 +260,7 @@ Route::group(['middleware' => 'auth:api'], function () {
             Route::delete('{id}', 'ContentPollController@deletePoll')->name('delete-poll');
         });
 
-                                                                                                                                                                                                                                                    Route::group(['prefix' => 'issues'], function () {
+        Route::group(['prefix' => 'issues'], function () {
             Route::get('{id}', 'ContentController@getSingleIssue');
         });
 
@@ -262,6 +270,10 @@ Route::group(['middleware' => 'auth:api'], function () {
 
             Route::delete('{id}/archive', 'CollectionController@archive');
             Route::delete('{id}', 'CollectionController@delete');
+        });
+
+        Route::group(['prefix' => 'message-channels'], function () {
+            Route::post('/', 'MessageChannelController@createMessageChannel')->name('create-message-channel');
         });
 
         Route::group(['prefix' => 'collections'], function () {

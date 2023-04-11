@@ -126,6 +126,16 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(Content::class);
     }
 
+    public function messageChannelsCreated()
+    {
+        return $this->hasMany(MessageChannel::class, 'user_id');
+    }
+
+    public function messageChannelsSubscriptions()
+    {
+        return $this->hasMany(MessageChannelMemberSubscription::class, 'user_id');
+    }
+
     public function collectionsCreated()
     {
         return $this->hasMany(Collection::class);
