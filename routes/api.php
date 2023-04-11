@@ -121,6 +121,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
     Route::group(['prefix' => 'message-channels'], function () {
         Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
         Route::post('discord/user', 'MessageChannelController@getUserId')->name('get-discord-access-token');
+        Route::get('user/{user-id}', 'MessageChannelController@getUserMessageChannels')->name('get-user-message-channels');
     });
 });
 

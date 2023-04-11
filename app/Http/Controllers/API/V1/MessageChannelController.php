@@ -13,6 +13,8 @@ use App\Services\Payment\Providers\Flutterwave\Flutterwave;
 use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 use App\Models;
 use App\Models\Asset;
+use App\Models\User;
+use App\Http\Resources\UserResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 
@@ -39,6 +41,30 @@ class MessageChannelController extends Controller
             return $this->respondWithSuccess('User Id has been retrieved  successfully', [
                 'user_id' => $user_id,
                 'access_token' => $response->access_token
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function getUserMessageChannels(Request $request, $id)
+    {
+        try {
+
+            $user = User::where('id', $id)->orWhere('username', $id)->orWhere('email', $id)->first();
+
+            if (is_null($user)) {
+                return $this->respondBadRequest('User not found');
+            }
+
+
+            $user = User::with('messageChannelsCreated')
+                ->withCount('messageChannelsCreated')
+                ->where('id', $user->id)
+                ->first();
+            return $this->respondWithSuccess('User retrieved successfully', [
+                'user' => new UserResource($user),
             ]);
         } catch (\Exception $exception) {
             Log::error($exception);
