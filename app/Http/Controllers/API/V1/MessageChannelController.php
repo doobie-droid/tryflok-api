@@ -15,6 +15,7 @@ use App\Models;
 use App\Models\Asset;
 use App\Models\User;
 use App\Http\Resources\UserResource;
+use App\Http\Resources\MessageChannelResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 
@@ -69,6 +70,30 @@ class MessageChannelController extends Controller
         }
     }
 
+    public function show(Request $request, $id)
+    {
+        try {
+            $validator = Validator::make(['id' => $id], [
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $messageChannel = Models\MessageChannel::where('id', $id)
+            ->eagerLoadBaseRelations()
+            ->first();
+
+            return $this->respondWithSuccess('Channel retrieved successfully', [
+                'messageChannel' => new MessageChannelResource($messageChannel),
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+    
     public function createMessageChannel(Request $request)
     {
         try {
