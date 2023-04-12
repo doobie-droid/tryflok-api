@@ -151,7 +151,7 @@ class MessageChannelSubscription implements ShouldQueue
                     $main_channel_id = null;
                     foreach ($channels as $channel) {
                         Log::info('channel');
-                        Log::info($channel);
+                        Log::info(json_encode($channel));
                         if (($channel->type == $text_channel_code) && ($channel->position == $highest_priority_channel)) {
                             $main_channel_id = $channel->id;
                             break;
