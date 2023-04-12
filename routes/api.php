@@ -122,7 +122,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
         Route::post('/subscriptions', 'MessageChannelController@subscribeToChannel')->name('subscribe-to-channel');
         Route::post('discord/user', 'MessageChannelController@getUserId')->name('get-discord-access-token');
         Route::get('user/{user_id}', 'MessageChannelController@getUserMessageChannels')->name('get-user-message-channels');
-        Route::get('{id}', 'MessageChannelController@show')->name('get-user-message-channels');
+        Route::get('{id}', 'MessageChannelController@show')->name('show-message-channel');
     });
 });
 
