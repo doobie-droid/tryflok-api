@@ -168,6 +168,8 @@ class MessageChannelSubscription implements ShouldQueue
                     'provider' => $this->data['channel_provider']
                 ]));
             }
+
+            Log::info("message channel subscription completed successfully");
         }
     }
 
