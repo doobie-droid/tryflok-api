@@ -53,8 +53,8 @@ class MessageChannelController extends Controller
         try {
 
             $user = User::with('messageChannelsCreated', 'messageChannelsCreated.prices')
-            ->withCount('messageChannelsCreated')
-            ->where('id', $id)->orWhere('username', $id)->orWhere('email', $id)->first();
+                ->withCount('messageChannelsCreated')
+                ->where('id', $id)->orWhere('username', $id)->orWhere('email', $id)->first();
 
             if (is_null($user)) {
                 return $this->respondBadRequest('User not found');
@@ -223,11 +223,26 @@ class MessageChannelController extends Controller
                     $flutterwave = new Flutterwave;
                     $req = $flutterwave->verifyTransaction($request->provider_response['transaction_id']);
                     if (($req->status === 'success' && $req->data->status === 'successful')) {
+                        Log::info('exchange_rate');
+                        Log::info($naira_to_dollar->value);
+                        Log::info('amount_paid in naira');
+                        Log::info($req->data->amount);
                         $amount_in_dollars = bcdiv($req->data->amount, $naira_to_dollar->value, 2);
+
+                        Log::info('amount_paid in dollars');
+                        Log::info($amount_in_dollars);
                         $actual_flk_based_on_amount = bcdiv($amount_in_dollars, 1.03, 2) * 100;
+                        Log::info("actual flok based on amount");
+                        Log::info($actual_flk_based_on_amount);
                         $fee = bcdiv($req->data->app_fee, $naira_to_dollar->value, 2);
+                        Log::info('fee');
+                        Log::info($fee);
                         $provider_id = $req->data->id;
+                        Log::info('provider id');
+                        Log::info($provider_id);
                         $card_token = $req->data->card->token;
+                        Log::info('card token');
+                        Log::info($card_token);
                         $payment_verified = true;
                     }
                     break;
