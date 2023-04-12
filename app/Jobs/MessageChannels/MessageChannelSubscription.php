@@ -144,14 +144,21 @@ class MessageChannelSubscription implements ShouldQueue
                 case 'discord':
                     $discord = new Discord;
                     $channels = $discord->getAllChannels($this->data['message_channel']->group_channel_id);
+                    Log::info('all channels');
+                    Log::info($channels);
                     $text_channel_code = 0;
                     $highest_priority_channel = 0;
+                    $main_channel_id = null;
                     foreach ($channels as $channel) {
+                        Log::info('channel');
+                        Log::info($channel);
                         if (($channel->type == $text_channel_code) && ($channel->position == $highest_priority_channel)) {
                             $main_channel_id = $channel->id;
                             break;
                         }
                     }
+                    Log::info('main_channel_id');
+                    Log::info($main_channel_id);
                     $resp = $discord->createInviteLink($main_channel_id);
                     $resp->ok = true;
                     $invite_link = "https://discord.gg/{$resp->code}";
