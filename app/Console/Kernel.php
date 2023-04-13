@@ -31,6 +31,7 @@ class Kernel extends ConsoleKernel
         // Commands\MessageChannels\AddMembersToChannel::class,
         Commands\MessageChannels\RemoveMembersFromChannel::class,
         Commands\MessageChannels\AutoRenewSubscription::class,
+        Commands\MessageChannels\ClearTelegramUpdates::class,
         // Commands\Users\CreatorsMonthlyValidation::class,
         // Commands\Users\CreatorsYearlyValidation::class,
         // Commands\Users\CreatorsQuarterlyValidation::class,
@@ -61,6 +62,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('flok:tip-users-recurrently-with-wallet')->hourly();
         $schedule->command('flok:remove-members-from-channel')->daily();
         $schedule->command('flok:auto-renew-message-channel-subscription')->twiceDaily(0, 12);
+        $schedule->command('flok:clear-telegram-updates')->weekly(7, '00:00');
         // $schedule->command('flok:add-members-to-channel')->everyTwoMinutes();
         // $schedule->command('flok:send-monthly-validation-emails')->lastDayOfMonth('15:00');
         // $schedule->command('flok:send-yearly-validation-emails')->yearlyOn(12, 31, '15:00');

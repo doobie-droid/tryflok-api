@@ -29,6 +29,11 @@ class TelegramService implements MessageChannelsInterface
         return $this->driver->getUpdates();
     }
 
+    public function clearUpdates(): \stdClass
+    {
+        return $this->driver->clearUpdates(-1);
+    }
+
     public function setChatDescription(string $chat_id, string $description): \stdClass
     {
         return $this->driver->setChatDescription($chat_id, $description);

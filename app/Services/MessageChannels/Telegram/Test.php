@@ -33,6 +33,15 @@ class Test
         return response()->json($response)->getData();
     }
 
+    public function clearUpdates($offset): \stdClass
+    {
+        $key = "{$this->base_url}/getUpdates";
+
+        $response = json_decode((string) Cache::get($key), true);
+
+        return response()->json($response)->getData();
+    }
+
     public function setChatDescription(string $chat_id, string $description): \stdClass
     {
         $key = "{$this->base_url}/setChatDescription";

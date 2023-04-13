@@ -27,6 +27,14 @@ class TelegramClient extends API
         return $this->_post('getUpdates');
     }
 
+    public function clearUpdates(string $offset): \stdClass
+    {
+        $data = [
+            'offset' => $offset,
+        ];
+        return $this->_post('getUpdates', $data);
+    }
+
     public function sendMessage(string $chat_id, string $text): \stdClass
     {
         $data = [
