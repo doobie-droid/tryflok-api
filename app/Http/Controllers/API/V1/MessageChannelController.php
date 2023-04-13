@@ -145,7 +145,7 @@ class MessageChannelController extends Controller
                         foreach ($resp->result as $results) {
                             Log::info('THIS IS INSIDE THE OUTER CHANNEL LOOP');
                             Log::info(json_encode($results));
-                            if (isset($results->my_chat_member) && strtolower($results->my_chat_member->chat->title) == $group_name && $results->my_chat_member->from->id == $request->channel_user_id) {
+                            if (isset($results->my_chat_member->chat->title) && strtolower($results->my_chat_member->chat->title) == $group_name && $results->my_chat_member->from->id == $request->channel_user_id) {
                                 Log::info("These is the channel name sourced from telegram in the  $counter iteration of the loop");
                                 Log::info($results->my_chat_member->chat->title);
                                 $group_id = $results->my_chat_member->chat->id;
