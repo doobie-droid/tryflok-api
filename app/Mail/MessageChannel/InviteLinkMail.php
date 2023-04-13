@@ -30,7 +30,7 @@ class InviteLinkMail extends Mailable
     public function build()
     {
         $provider = ucwords($this->data['provider']);
-        $invite_message = "Please follow this link to join the {$provider} group you purchased on Flok";
+        $invite_message = "Please follow this link to join the {$provider} group you purchased on Flok. Note that this link can only be used once.";
         return $this->view('emails.user.messageChannels.invite-link')->with([
             'invite_link' => $this->data['invite_link'],
             'name' => $this->data['name'],
