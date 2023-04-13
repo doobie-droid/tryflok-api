@@ -145,9 +145,11 @@ class MessageChannelSubscription implements ShouldQueue
                     $discord = new Discord;
                     $channels = $discord->getAllChannels($this->data['message_channel']->group_channel_id);
                     $text_channel_code = 0;
+                    $forum_channel_code = 15;
                     $highest_priority_channel = 0;
+                    $main_channel_id = null;
                     foreach ($channels as $channel) {
-                        if (($channel->type == $text_channel_code) && ($channel->position == $highest_priority_channel)) {
+                        if (($channel->type == $text_channel_code || $channel->type == $forum_channel_code) && ($channel->position == $highest_priority_channel)) {
                             $main_channel_id = $channel->id;
                             break;
                         }
