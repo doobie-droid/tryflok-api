@@ -133,7 +133,7 @@ class MessageChannelController extends Controller
 
                     if ($request->type == 'channel') {
                         foreach ($resp->result as $results) {
-                            if (isset($results->my_chat_member) && strtolower($results->my_chat_member->chat->title) == $group_name && $results->my_chat_member->from->id == $request->channel_user_id) {
+                            if (isset($results->my_chat_member->chat->title) && strtolower($results->my_chat_member->chat->title) == $group_name && $results->my_chat_member->from->id == $request->channel_user_id) {
                                 $group_id = $results->my_chat_member->chat->id;
                                 break;
                             }
