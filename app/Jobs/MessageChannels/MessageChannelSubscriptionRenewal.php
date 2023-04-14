@@ -166,10 +166,10 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             $channelMemberSubscription->start = $start;
             $channelMemberSubscription->end = $end;
             $channelMemberSubscription->save();
-            $subscription_end_date = date_format($end, "l, F d Y");
+
             Mail::to($channelMemberSubscription->email)->send(new SubscriptionSuccessMail([
                 'group_name' => $message_channel->group_name,
-                'subscription_end_date' => $subscription_end_date,
+                'subscription_end_date' => $channelMemberSubscription->end,
                 'provider' => $message_channel->provider
             ]));
             Log::info("message channel job completed successfully");

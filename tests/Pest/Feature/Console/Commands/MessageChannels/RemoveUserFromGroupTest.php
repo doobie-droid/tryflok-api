@@ -2,8 +2,11 @@
 
 use App\Models;
 use Tests\MockData;
+use App\Mail\MessageChannel\SubscriptionTerminationMail;
+use Illuminate\Support\Facades\Mail;
 
 test('remove user from telegram command works', function () {
+    Mail::fake();
     $bot_token = config('messageChannels.providers.telegram.bot_token');
     $messageChannel = Models\MessageChannel::factory()->telegram()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
@@ -37,10 +40,12 @@ test('remove user from telegram command works', function () {
         'channel_user_id' => $channelMember->channel_user_id,
         'status' => 'inactive',
     ]);
+    Mail::assertSent(SubscriptionTerminationMail::class);
 });
 
 
 test('remove user from discord command works', function () {
+    Mail::fake();
     $messageChannel = Models\MessageChannel::factory()->discord()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
         'message_channel_id' => $messageChannel->id,
@@ -72,4 +77,5 @@ test('remove user from discord command works', function () {
         'channel_user_id' => $channelMember->channel_user_id,
         'status' => 'inactive',
     ]);
+    Mail::assertSent(SubscriptionTerminationMail::class);
 });

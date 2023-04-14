@@ -13,6 +13,8 @@ use App\Services\MessageChannels\Telegram\TelegramService as Telegram;
 use App\Models\MessageChannel;
 use App\Services\MessageChannels\Discord\Service as Discord;
 use App\Models;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\MessageChannel\SubscriptionTerminationMail;
 
 class RemoveMembersFromChannel implements ShouldQueue
 {
@@ -73,6 +75,12 @@ class RemoveMembersFromChannel implements ShouldQueue
 
                     $channelMemberSubscription->status = 'inactive';
                     $channelMemberSubscription->save();
+
+                    Mail::to($channelMemberSubscription->email)->send(new SubscriptionTerminationMail([
+                        'group_name' => $channel->group_name,
+                        'subscription_end_date' => $channelMemberSubscription->end,
+                        'provider' => $channel->provider
+                    ]));
 
                     Log::info('Member removed from group successfully');
                 }
