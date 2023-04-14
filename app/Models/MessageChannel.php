@@ -56,12 +56,18 @@ class MessageChannel extends Model
         return $this->morphMany(Benefactor::class, 'benefactable');
     }
 
+    public function subscriptions()
+    {
+        return $this->hasMany(MessageChannelMemberSubscription::class, 'message_channel_id');
+    }
+
     public function scopeEagerLoadBaseRelations($mainQuery, string $message_channel_id = '')
     {
         return $mainQuery->with('owner')
         ->with('subscribers')
         ->with('members')
         ->with('benefactors')
+        ->with('subscriptions')
         ->with('prices');
     }
 }

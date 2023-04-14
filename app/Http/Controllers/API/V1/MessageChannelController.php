@@ -356,4 +356,40 @@ class MessageChannelController extends Controller
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
     }
+
+    public function cancelSubscription(Request $request, $id)
+    {
+        try {
+            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
+                'email' => ['required', 'string', 'email', 'max:255'],
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $messageChannel = Models\MessageChannel::where('id', $request->id)
+            ->eagerLoadBaseRelations()
+            ->first();
+
+            $subscription = $messageChannel->subscriptions->where('email', $request->email)->first();
+
+            if (is_null($subscription)) {
+                return $this->respondBadRequest('You do not have permission to update this subscription');
+            }
+
+            $subscription->status = 'inactive';
+            $subscription->auto_renew = 0;
+
+            $subscription->save();
+            
+            return $this->respondWithSuccess('Channel subscription was canceled successfully', [
+                'message_channel' => $messageChannel
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
 }

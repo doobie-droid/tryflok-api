@@ -45,18 +45,13 @@ class RemoveMembersFromChannel implements ShouldQueue
                     ->where('channel_user_id', $channelMemberSubscription->channel_user_id)
                     ->first();
 
+                $removeMember = false;
                 switch ($channel->provider) {
                     case 'telegram':
                         $telegram = new Telegram;
                         $resp = $telegram->removeUserFromGroup($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
                         if ($resp->ok == true) {
-                            $channel_member->is_active = 0;
-                            $channel_member->save();
-
-                            $channelMemberSubscription->status = 'inactive';
-                            $channelMemberSubscription->save();
-
-                            Log::info('Member removed from telegram group successfully');
+                            $removeMember = true;
                         }
                         break;
                     case 'whatsapp':
@@ -65,19 +60,21 @@ class RemoveMembersFromChannel implements ShouldQueue
                         $discord = new Discord;
                         $resp = $discord->removeUserFromGroup($channel->group_channel_id, $channelMemberSubscription->channel_user_id);
                         if ($resp->status_code == 204) {
-                            $channel_member->is_active = 0;
-                            $channel_member->save();
-
-                            $channelMemberSubscription->status = 'inactive';
-                            $channelMemberSubscription->save();
-
-                            Log::info('Member removed from discord group successfully');
+                            $removeMember = true;
                         }
-
                         break;
                     default:
                         Log::info('Invalid provider');
                         continue 2;
+                }
+                if ($removeMember) {
+                    $channel_member->is_active = 0;
+                    $channel_member->save();
+
+                    $channelMemberSubscription->status = 'inactive';
+                    $channelMemberSubscription->save();
+
+                    Log::info('Member removed from group successfully');
                 }
             }
             Log::info("job processed successfully");
