@@ -20,6 +20,7 @@ class MessageChannelMemberSubscriptionFactory extends Factory
             'message_channel_id' => MessageChannel::factory(),
             'channel_user_id' => 9898989898,
             'email' => $this->faker->unique()->safeEmail,
+            'amount' => 1,
             'status' => 'active',
             'auto_renew' => 1,
         ];
