@@ -16,6 +16,8 @@ use App\Models\Configuration;
 use App\Constants\Constants;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\MessageChannel\SubscriptionFailureMail;
+use App\Mail\MessageChannel\SubscriptionSuccessMail;
+
 
 class MessageChannelSubscriptionRenewal implements ShouldQueue
 {
@@ -46,6 +48,7 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             $amount_in_dollars = 0;
             $fee = 0;
             $price = Models\Price::where('priceable_id', $channelMemberSubscription->message_channel_id)->first();
+            $message_channel = Models\MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
             if (is_null($price)) {
                 //in case model was deleted
                 Log::error('Could not complete the transaction because price has been deleted');
@@ -113,13 +116,10 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
 
             if ($payment_verified == false) {
                 Log::info('Payment was not verified');
-                $message_channel =
-                    Models\MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
-                $date = date_create($channelMemberSubscription->end);
-                $subscription_end_date = date_format($date, "l, F d Y");
+
                 Mail::to($channelMemberSubscription->email)->send(new SubscriptionFailureMail([
                     'group_name' => $message_channel->group_name,
-                    'user_removal_date' => $subscription_end_date,
+                    'subscription_end_date' => $channelMemberSubscription->end,
                     'provider' => $message_channel->provider
                 ]));
                 continue;
@@ -129,7 +129,6 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             if ($fee > 0) {
                 $fee = bcmul(bcdiv($amount, $amount_in_dollars, 6), $fee, 6);
             }
-            $message_channel = Models\MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
             $payment = Models\Payment::create([
                 'payee_id' => $message_channel->user_id,
                 'amount' => $amount_in_dollars,
@@ -167,6 +166,12 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             $channelMemberSubscription->start = $start;
             $channelMemberSubscription->end = $end;
             $channelMemberSubscription->save();
+            $subscription_end_date = date_format($end, "l, F d Y");
+            Mail::to($channelMemberSubscription->email)->send(new SubscriptionSuccessMail([
+                'group_name' => $message_channel->group_name,
+                'subscription_end_date' => $subscription_end_date,
+                'provider' => $message_channel->provider
+            ]));
             Log::info("message channel job completed successfully");
         }
     }

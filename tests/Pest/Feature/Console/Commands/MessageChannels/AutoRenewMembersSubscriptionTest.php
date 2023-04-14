@@ -3,10 +3,13 @@
 use App\Models;
 use Tests\MockData;
 use App\Mail\MessageChannel\SubscriptionFailureMail;
+use App\Mail\MessageChannel\SubscriptionSuccessMail;
 use Illuminate\Support\Facades\Mail;
+
 
 beforeEach(function () {
     $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
+    Mail::fake();
 });
 
 test('auto renew user subscription for telegram via flutterwave command works', function () {
@@ -58,6 +61,7 @@ test('auto renew user subscription for telegram via flutterwave command works', 
         'start' => $start,
         'end' => $end,
     ]);
+    Mail::assertSent(SubscriptionSuccessMail::class);
 });
 
 test('auto renewal works for stripe', function () {
@@ -103,6 +107,7 @@ test('auto renewal works for stripe', function () {
         'start' => $start,
         'end' => $end,
     ]);
+    Mail::assertSent(SubscriptionSuccessMail::class);
 });
 
 test('auto renew works for wallet', function () {
@@ -144,10 +149,10 @@ test('auto renew works for wallet', function () {
         'start' => $start,
         'end' => $end,
     ]);
+    Mail::assertSent(SubscriptionSuccessMail::class);
 });
 
 test('Mailable is sent to inform user of kickout date when subscription fails via flutterwave', function () {
-    Mail::fake();
     $messageChannel = Models\MessageChannel::factory()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
         'message_channel_id' => $messageChannel->id,
@@ -200,7 +205,7 @@ test('Mailable is sent to inform user of kickout date when subscription fails vi
 });
 
 test('Mailable is sent to inform user of kickout date when subscription fails via stripe', function () {
-    Mail::fake();
+
     $messageChannel = Models\MessageChannel::factory()->create();
     $channelMember = Models\MessageChannelMember::factory()->create([
         'message_channel_id' => $messageChannel->id,

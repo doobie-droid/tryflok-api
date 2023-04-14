@@ -16,7 +16,7 @@ test('remove user from telegram command works', function () {
             'channel_user_id' => $channelMember->channel_user_id,
             'amount' => 10,
             'start' => now()->subMonth(),
-            'end' => now()->subDays(3),
+            'end' => now()->subDays(config('messageChannels.user.channel_removal')),
         ]);
 
     stub_request("https://api.telegram.org/bot{$bot_token}/kickChatMember", [
@@ -52,7 +52,7 @@ test('remove user from discord command works', function () {
             'channel_user_id' => $channelMember->channel_user_id,
             'amount' => 10,
             'start' => now()->subMonth(),
-            'end' => now()->subDays(3),
+            'end' => now()->subDays(config('messageChannels.user.channel_removal')),
         ]);
 
     $guild_id = $messageChannel->group_channel_id;

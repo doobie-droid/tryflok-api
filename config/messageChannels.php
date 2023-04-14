@@ -2,6 +2,9 @@
 
 return [
     'default' => 'test',
+    'user' => [
+        'channel_removal' => 3,
+    ],
     'providers' => [
         'telegram' => [
             'bot_token' => env('TELEGRAM_BOT_TOKEN'),

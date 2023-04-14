@@ -43,7 +43,7 @@ class RemoveMembersFromChannel extends Command
         try {
             Log::info("begin removing members from telegram group");
             MessageChannelMemberSubscription::where('status', 'active')
-                ->where('end', '<=', now()->subDays(3))
+                ->where('end', '<=', now()->subDays(config('messageChannels.user.channel_removal')))
                 ->chunk(1000, function ($messageChannelMemberSubscriptions) {
                     Log::info("dispatching job...");
                     RemoveMembersFromChannelJob::dispatch($messageChannelMemberSubscriptions);
