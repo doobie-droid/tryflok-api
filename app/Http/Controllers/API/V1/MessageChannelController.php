@@ -357,12 +357,13 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function cancelSubscription(Request $request, $id)
+    public function toggleSubscription(Request $request, $id)
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+                'auto_renew' => ['sometimes', 'required', 'numeric', 'integer', 'min:0', 'max:1'],
             ]);
 
             if ($validator->fails()) {
@@ -379,10 +380,13 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('You do not have permission to update this subscription');
             }
 
-            $subscription->auto_renew = 0;
+            if (isset($request->auto_renew) && ! is_null($request->auto_renew)) {
+                $subscription->auto_renew = $request->auto_renew;
+            }
+
             $subscription->save();
             
-            return $this->respondWithSuccess('Channel subscription was canceled successfully', [
+            return $this->respondWithSuccess('Channel subscription was updated successfully', [
                 'message_channel' => $messageChannel
             ]);
         } catch (\Exception $exception) {
