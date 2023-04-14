@@ -33,10 +33,10 @@ class MessageChannelController extends Controller
             }
             $discord = new Discord;
             $response = $discord->getAccessToken($request->code);
-
+            Log::info(json_encode($response));
             if (!isset($response->access_token)) {
 
-                return $this->respondBadRequest($response->message);
+                return $this->respondBadRequest($response->error);
             }
             $user_id = $discord->getUserId($response->access_token);
             return $this->respondWithSuccess('User Id has been retrieved  successfully', [

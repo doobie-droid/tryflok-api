@@ -14,6 +14,8 @@ use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 use App\Services\Payment\Providers\Flutterwave\Flutterwave;
 use App\Models\Configuration;
 use App\Constants\Constants;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\MessageChannel\SubscriptionFailureMail;
 
 class MessageChannelSubscriptionRenewal implements ShouldQueue
 {
@@ -111,6 +113,15 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
 
             if ($payment_verified == false) {
                 Log::info('Payment was not verified');
+                $message_channel =
+                    Models\MessageChannel::where('id', $channelMemberSubscription->message_channel_id)->first();
+                $date = date_create($channelMemberSubscription->end);
+                $subscription_end_date = date_format($date, "l, F d Y");
+                Mail::to($channelMemberSubscription->email)->send(new SubscriptionFailureMail([
+                    'group_name' => $message_channel->group_name,
+                    'user_removal_date' => $subscription_end_date,
+                    'provider' => $message_channel->provider
+                ]));
                 continue;
             }
 
