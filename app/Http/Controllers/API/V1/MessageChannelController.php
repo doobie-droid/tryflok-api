@@ -379,9 +379,7 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('You do not have permission to update this subscription');
             }
 
-            $subscription->status = 'inactive';
             $subscription->auto_renew = 0;
-
             $subscription->save();
             
             return $this->respondWithSuccess('Channel subscription was canceled successfully', [

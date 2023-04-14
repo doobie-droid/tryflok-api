@@ -33,7 +33,6 @@ test('cancel message channel subscription works', function() {
     $this->assertDatabaseHas('message_channel_member_subscriptions', [
         'message_channel_id' => $messageChannel->id,
         'email' => $user->email,
-        'status' => 'inactive',
         'auto_renew' => 0,
         'provider' => 'wallet',
     ]);
