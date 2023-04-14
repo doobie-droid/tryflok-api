@@ -2,6 +2,8 @@
 
 use App\Models;
 use Tests\MockData;
+use App\Mail\MessageChannel\SubscriptionFailureMail;
+use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
     $this->configuration = Models\Configuration::factory()->naira_to_dollar()->create();
@@ -142,4 +144,111 @@ test('auto renew works for wallet', function () {
         'start' => $start,
         'end' => $end,
     ]);
+});
+
+test('Mailable is sent to inform user of kickout date when subscription fails via flutterwave', function () {
+    Mail::fake();
+    $messageChannel = Models\MessageChannel::factory()->create();
+    $channelMember = Models\MessageChannelMember::factory()->create([
+        'message_channel_id' => $messageChannel->id,
+    ]);
+    $price = $messageChannel->prices()->create([
+        'amount' => 10,
+        'interval' => 'monthly',
+        'interval_amount' => 1,
+    ]);
+    $start_date = now()->subMonth(2);
+    $end_date = now()->subMonth();
+
+    $memberSubscription = Models\MessageChannelMemberSubscription::factory()
+        ->flutterwave()
+        ->create([
+            'message_channel_id' => $messageChannel->id,
+            'channel_user_id' => $channelMember->channel_user_id,
+            'amount' => 10,
+            'start' => $start_date,
+            'end' => $end_date,
+        ]);
+
+    stub_request("https://api.flutterwave.com/v3/tokenized-charges", [
+        'status' => 'failure',
+    ]);
+
+    $this->artisan('flok:auto-renew-message-channel-subscription')->assertSuccessful();
+
+    $this->assertDatabaseHas('message_channel_member_subscriptions', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $channelMember->channel_user_id,
+        'status' => 'active',
+        'start' => $start_date,
+        'end' => $end_date,
+    ]);
+
+    $start = now();
+    $cloneOfStart = clone $start;
+    $end = $cloneOfStart->add($price->interval_amount, 'month');
+
+    $this->assertDatabaseMissing('message_channel_member_subscriptions', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $channelMember->channel_user_id,
+        'status' => 'active',
+        'start' => $start,
+        'end' => $end,
+    ]);
+
+    Mail::assertSent(SubscriptionFailureMail::class);
+});
+
+test('Mailable is sent to inform user of kickout date when subscription fails via stripe', function () {
+    Mail::fake();
+    $messageChannel = Models\MessageChannel::factory()->create();
+    $channelMember = Models\MessageChannelMember::factory()->create([
+        'message_channel_id' => $messageChannel->id,
+    ]);
+    $price = $messageChannel->prices()->create([
+        'amount' => 10,
+        'interval' => 'monthly',
+        'interval_amount' => 1,
+    ]);
+    $start_date = now()->subMonth(2);
+    $end_date = now()->subMonth();
+
+    $memberSubscription = Models\MessageChannelMemberSubscription::factory()
+        ->stripe()
+        ->create([
+            'message_channel_id' => $messageChannel->id,
+            'channel_user_id' => $channelMember->channel_user_id,
+            'amount' => 10,
+            'start' => $start_date,
+            'end' => $end_date,
+        ]);
+
+
+    stub_request("https://api.stripe.com/v1/charges", [
+        'status' => 'failure'
+    ]);
+
+    $this->artisan('flok:auto-renew-message-channel-subscription')->assertSuccessful();
+
+    $this->assertDatabaseHas('message_channel_member_subscriptions', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $channelMember->channel_user_id,
+        'status' => 'active',
+        'start' => $start_date,
+        'end' => $end_date,
+    ]);
+
+    $start = now();
+    $cloneOfStart = clone $start;
+    $end = $cloneOfStart->add($price->interval_amount, 'month');
+
+    $this->assertDatabaseMissing('message_channel_member_subscriptions', [
+        'message_channel_id' => $messageChannel->id,
+        'channel_user_id' => $channelMember->channel_user_id,
+        'status' => 'active',
+        'start' => $start,
+        'end' => $end,
+    ]);
+
+    Mail::assertSent(SubscriptionFailureMail::class);
 });
