@@ -62,6 +62,7 @@ class CashoutPayout implements ShouldQueue
                         $this->sendPayoutSuccessfulNotification();
                     } else {
                         Log::error(' transaction was not successful with flutterwave for ' . $this->payout->user->id );
+                        Log::error(json_encode($resp));
                         $this->payout->resetCashoutAttempt();
                     }
                     break;
@@ -74,6 +75,7 @@ class CashoutPayout implements ShouldQueue
                         $this->sendPayoutSuccessfulNotification();
                     } else {
                         Log::error(' transaction was not successful with stripe for ' . $this->payout->user->id );
+                        Log::error(json_encode($resp));
                         $this->payout->resetCashoutAttempt();
                     }
                     break;
