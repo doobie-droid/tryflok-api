@@ -73,6 +73,7 @@ class MessageChannel extends Model
         ->with('members')
         ->with('benefactors')
         ->with('subscriptions')
-        ->with('prices');
+        ->with('prices')
+        ->with('revenues');
     }
 }

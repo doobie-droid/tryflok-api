@@ -40,6 +40,23 @@ class MessageChannel
         ];
     }
 
+    public static function generateStandardGetMessageChannelAnalyticsResponse(): array
+    {
+        return [
+            'status_code',
+            'message',
+            'data' => [
+                'current_month_revenues',
+                'previous_month_revenues',
+                'current_month_subscriptions',
+                'previous_month_subscriptions',
+                'month_over_month_revenue_growth_decline',
+                'month_over_month_subscription_growth_decline',
+            ]
+        ];
+    }
+
+
     public static function getUserDetails(): array
     {
 
