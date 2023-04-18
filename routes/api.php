@@ -277,6 +277,7 @@ Route::group(['middleware' => 'auth:api'], function () {
 
         Route::group(['prefix' => 'message-channels'], function () {
             Route::post('/', 'MessageChannelController@createMessageChannel')->name('create-message-channel');
+            Route::get('subscribers/{message_channel_id}', 'MessageChannelController@listSubscribers')->name('list-all-subscribers');
         });
 
         Route::group(['prefix' => 'collections'], function () {

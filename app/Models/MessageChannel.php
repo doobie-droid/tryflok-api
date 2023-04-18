@@ -61,13 +61,24 @@ class MessageChannel extends Model
         return $this->hasMany(MessageChannelMemberSubscription::class, 'message_channel_id');
     }
 
+    public function scopeSubscriberRelations($mainQuery, int $expires_in = 1)
+    {
+        return $mainQuery->withCount('subscribers')
+            ->with([
+                'subscriptions' => function ($query) use ($expires_in) {
+                    $query->where('ends', '<=', now()->addDays($expires_in));
+                },
+            ]);
+    }
+
+
     public function scopeEagerLoadBaseRelations($mainQuery, string $message_channel_id = '')
     {
         return $mainQuery->with('owner')
-        ->with('subscribers')
-        ->with('members')
-        ->with('benefactors')
-        ->with('subscriptions')
-        ->with('prices');
+            ->with('subscribers')
+            ->with('members')
+            ->with('benefactors')
+            ->with('subscriptions')
+            ->with('prices');
     }
 }

@@ -18,6 +18,7 @@ use App\Http\Resources\UserResource;
 use App\Http\Resources\MessageChannelResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
+use App\Constants\Constants;
 
 class MessageChannelController extends Controller
 {
@@ -371,8 +372,8 @@ class MessageChannelController extends Controller
             }
 
             $messageChannel = Models\MessageChannel::where('id', $request->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
 
             $subscription = $messageChannel->subscriptions->where('email', $request->email)->first();
 
@@ -380,14 +381,78 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('You do not have permission to update this subscription');
             }
 
-            if (isset($request->auto_renew) && ! is_null($request->auto_renew)) {
+            if (isset($request->auto_renew) && !is_null($request->auto_renew)) {
                 $subscription->auto_renew = $request->auto_renew;
             }
 
             $subscription->save();
-            
+
             return $this->respondWithSuccess('Channel subscription was updated successfully', [
                 'message_channel' => $messageChannel
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function listSubscribers(Request $request, $message_channel_id)
+    {
+        try {
+            $page = $request->query('page', 1);
+            $limit = $request->query('limit', 10);
+            $expires_in = $request->query('expires_in', -1);
+
+            $orderBy = $request->query('order_by', 'end');
+            $orderDirection = $request->query('order_direction', 'desc');
+
+
+            $max_items_count = Constants::MAX_ITEMS_LIMIT;
+
+            $validator = Validator::make([
+                'page' => $page,
+                'limit' => $limit,
+                'expires_in' => $expires_in,
+                'order_by' => $orderBy,
+                'order_direction' => $orderDirection,
+            ], [
+                'page' => ['required', 'integer', 'min:1'],
+                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
+                'order_by' => ['required', 'string', 'in:created_at'],
+                'order_direction' => ['required', 'string', 'in:asc,desc'],
+                'expires_in' => ['required', 'integer', 'min:-1'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $message_channel = Models\MessageChannel::where('id', $request->message_channel_id)->where('user_id', $request->user()->id)->first();
+
+            if (!$message_channel) {
+                return $this->respondForbidden('You do not have the permission to view the analytics for that message channel');
+            };
+            $subscribers = $message_channel->members()
+                ->where('is_active', 1)
+                ->whereNull('deleted_at');
+
+            if ($expires_in != -1) {
+                $subscribers = $message_channel->subscriberRelations($expires_in);
+            };
+
+
+            $subscribers = $subscribers
+                ->orderBy("message_channel_members_subscriptions.{$orderBy}", $orderDirection)
+                ->paginate($limit, ['*'], 'page', $page);
+
+
+            Log::info($page, $limit, $expires_in, $orderBy, $orderDirection);
+
+            return $this->respondWithSuccess('Subscribers have been listed successfully', [
+                'contents' => $subscribers,
+                'current_page' => (int) $subscribers->currentPage(),
+                'items_per_page' => (int) $subscribers->perPage(),
+                'total' => (int) $subscribers->total(),
             ]);
         } catch (\Exception $exception) {
             Log::error($exception);
