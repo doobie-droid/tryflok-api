@@ -106,6 +106,7 @@ class MessageChannelController extends Controller
                 'price' => ['required'],
                 'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
                 'currency' => ['sometimes', 'nullable', 'string'],
+                'description' => ['sometimes', 'nullable', 'string'],
             ]);
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
@@ -185,6 +186,11 @@ class MessageChannelController extends Controller
                 'type' => $request->type,
             ]);
 
+            if ( ! is_null($request->description) ) {
+                $messageChannel->description = $request->description;
+                $messageChannel->save();
+            }
+
             $messageChannel->prices()->create([
                 'amount' => $request->price['amount'],
                 'interval' => 'monthly',
@@ -203,6 +209,75 @@ class MessageChannelController extends Controller
             return $this->respondWithSuccess('Channel creation was successful', [
                 'message_channel' => $messageChannel,
             ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function updateMessageChannel(Request $request, $id) 
+    {
+        try {
+            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+                'group_name' => ['sometimes', 'string'],
+                'type' => ['sometimes', 'string', 'in:group,channel'],
+                'price' => ['sometimes'],
+                'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
+                'currency' => ['sometimes', 'nullable', 'string'],
+                'description' => ['sometimes', 'nullable', 'string'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $user = $request->user();
+
+            $messageChannel = Models\MessageChannel::where('id', $id)->where('user_id', $user->id)
+            ->eagerLoadBaseRelations()
+            ->first();
+
+            if (is_null($messageChannel)) {
+                return $this->respondBadRequest('You do not have permission to update this channel');
+            }
+
+            if (!is_null($request->group_name)) {
+                $messageChannel->group_name = $request->group_name;
+            }
+
+            if (!is_null($request->type)) {
+                $messageChannel->type = $request->type;
+            }
+
+            if (!is_null($request->currency)) {
+                $messageChannel->currency = $request->currency;
+            }
+
+            if (!is_null($request->description)) {
+                $messageChannel->description = $request->description;
+            }
+
+            $messageChannel->save();
+
+            if (!is_null($request->price)) {
+                $price = $messageChannel->prices()->first();
+                if (is_null($price)) {
+                    $messageChannel->prices()->create([
+                        'amount' => $request->price['amount'],
+                        'interval' => 'one-off',
+                        'interval_amount' => 1,
+                    ]);
+                } else {
+                    $price->amount = $request->price['amount'];
+                    $price->save();
+                }
+            }
+
+            return $this->respondWithSuccess('Content has been updated successfully', [
+                'message_channel' => new MessageChannelResource($messageChannel),
+            ]);
+
         } catch (\Exception $exception) {
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
