@@ -18,6 +18,7 @@ use App\Http\Resources\UserResource;
 use App\Http\Resources\MessageChannelResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
+use Carbon\Carbon;
 
 class MessageChannelController extends Controller
 {
@@ -275,7 +276,7 @@ class MessageChannelController extends Controller
             }
 
             return $this->respondWithSuccess('Content has been updated successfully', [
-                'message_channel' => new MessageChannelResource($messageChannel),
+                'messageChannel' => new MessageChannelResource($messageChannel),
             ]);
 
         } catch (\Exception $exception) {
@@ -468,5 +469,92 @@ class MessageChannelController extends Controller
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+    }
+
+    public function getCreatorAnalytics(Request $request)
+    {
+        try {
+            $user = $request->user();
+            $messageChannels = Models\MessageChannel::where('user_id', $user->id)
+            ->eagerLoadBaseRelations()
+            ->get();
+            $monthly_revenue = array();
+            $prev_monthly_revenue = array();
+
+            //get month over month revenues for creator
+            foreach($messageChannels as $messageChannel) {
+                //current month
+                $revenues = $messageChannel->revenues()
+                ->where('revenue_from', 'message_channel')
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+                ->sum('amount');
+                $monthly_revenue = $revenues;
+
+                //previous month
+                $prev_revenues = $messageChannel->revenues()
+                ->where('revenue_from', 'message_channel')
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
+                ->sum('amount');
+                $prev_monthly_revenue = $prev_revenues;
+            }
+            $monthly_revenue = array_sum($monthly_revenue);
+            $prev_monthly_revenue = array_sum($prev_monthly_revenue);
+            $revenue_percentage = $this->calculatePercentage($monthly_revenue, $prev_monthly_revenue);
+
+            //get month over month subscriptions for creator
+            $monthly_subscriptions = array();
+            $prev_monthly_subscriptions = array();
+            foreach($messageChannels as $messageChannel) {
+                //current month
+                $subscriptions = $messageChannel->subscriptions()
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+                ->count();
+                $monthly_subscriptions = $subscriptions;
+
+                //previous month
+                $prev_subscriptions = $messageChannel->subscriptions()
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
+                ->count();
+                $prev_monthly_subscriptions = $prev_subscriptions;
+            }
+
+            $monthly_subscriptions = array_sum($monthly_subscriptions);
+            $prev_monthly_subscriptions = array($prev_monthly_subscriptions);
+            $subscription_percentage = $this->calculatePercentage($monthly_subscriptions, $prev_monthly_subscriptions);
+
+            return $this->respondWithSuccess('Message Channel Analytics retrieved successfully', [
+                'current_month_revenue' => $monthly_revenue,
+                'current_month_subscription' => $monthly_subscriptions,
+                'month_over_month_revenue_growth_decline' => $revenue_percentage,
+                'month_over_month_subscription_growth_decline' => $subscription_percentage,
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function calculatePercentage($current_month, $previous_month) {
+        $percentage = 0;
+        if ($previous_month == 0 && $current_month == 0) {
+            return $percentage;
+        }
+        if ($previous_month == 0 && $current_month != 0) {
+            $percentage = +100;
+            return $percentage;
+        }
+        if ($previous_month != 0 && $current_month == 0) {
+            $percentage = -100;
+            return $percentage;
+        }
+        if ($current_month > $previous_month) {
+            $increase = $current_month - $previous_month;
+            $percentage = +round(($increase / $previous_month) * 100, 2);
+        }
+        if ($current_month < $previous_month) {
+            $decrease = $previous_month - $current_month;
+            $percentage = -round(($decrease / $current_month) * 100, 2);
+        }
+        return $percentage;
     }
 }

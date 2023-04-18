@@ -278,6 +278,7 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::group(['prefix' => 'message-channels'], function () {
             Route::post('/', 'MessageChannelController@createMessageChannel')->name('create-message-channel');
             Route::patch('/{id}', 'MessageChannelController@updateMessageChannel')->name('update-message-channel');
+            Route::get('/', 'MessageChannelController@getCreatorAnalytics')->name('get-creator-analytics');
         });
 
         Route::group(['prefix' => 'collections'], function () {

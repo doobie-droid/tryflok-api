@@ -61,6 +61,11 @@ class MessageChannel extends Model
         return $this->hasMany(MessageChannelMemberSubscription::class, 'message_channel_id');
     }
 
+    public function revenues()
+    {
+        return $this->morphMany(Revenue::class, 'revenueable');
+    }
+
     public function scopeEagerLoadBaseRelations($mainQuery, string $message_channel_id = '')
     {
         return $mainQuery->with('owner')

@@ -29,6 +29,17 @@ class MessageChannel
         ];
     }
 
+    public static function generateStandardUpdateMessageChannelResponse(): array
+    {
+        return [
+            'status_code',
+            'message',
+            'data' => [
+                'messageChannel' => self::STANDARD_UPDATE_STRUCTURE,
+            ]
+        ];
+    }
+
     public static function getUserDetails(): array
     {
 
@@ -112,6 +123,32 @@ class MessageChannel
     }
 
     const STANDARD_SHOW_STRUCTURE = [
+        'id',
+        'group_channel_id',
+        'group_name',
+        'user_id',
+        'provider',
+        'type',
+        'owner' => [
+            'id',
+            'email',
+            'name',
+            'username',
+            'bio',
+        ],
+        'prices' => [
+            [
+                'id',
+                'priceable_id',
+                'priceable_type',
+                'amount',
+                'currency',
+                'interval'
+            ]
+        ]
+    ];
+
+    const STANDARD_UPDATE_STRUCTURE = [
         'id',
         'group_channel_id',
         'group_name',
