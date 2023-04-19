@@ -19,11 +19,13 @@ use App\Http\Resources\MessageChannelResource;
 use App\Http\Resources\MessageChannelMemberResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
+use Carbon\Carbon;
+use App\Traits\CalculatePercentage;
 use App\Constants\Constants;
 
 class MessageChannelController extends Controller
 {
-
+    use calculatePercentage;
     public function getUserId(Request $request)
     {
         try {
@@ -72,7 +74,7 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function show(Request $request, $id)
+    public function showMessageChannel(Request $request, $id)
     {
         try {
             $validator = Validator::make(['id' => $id], [
@@ -108,6 +110,7 @@ class MessageChannelController extends Controller
                 'price' => ['required'],
                 'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
                 'currency' => ['sometimes', 'nullable', 'string'],
+                'description' => ['sometimes', 'nullable', 'string'],
             ]);
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
@@ -187,6 +190,11 @@ class MessageChannelController extends Controller
                 'type' => $request->type,
             ]);
 
+            if ( ! is_null($request->description) ) {
+                $messageChannel->description = $request->description;
+                $messageChannel->save();
+            }
+
             $messageChannel->prices()->create([
                 'amount' => $request->price['amount'],
                 'interval' => 'monthly',
@@ -205,6 +213,75 @@ class MessageChannelController extends Controller
             return $this->respondWithSuccess('Channel creation was successful', [
                 'message_channel' => $messageChannel,
             ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function updateMessageChannel(Request $request, $id) 
+    {
+        try {
+            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+                'group_name' => ['sometimes', 'string'],
+                'type' => ['sometimes', 'string', 'in:group,channel'],
+                'price' => ['sometimes'],
+                'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
+                'currency' => ['sometimes', 'nullable', 'string'],
+                'description' => ['sometimes', 'nullable', 'string'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $user = $request->user();
+
+            $messageChannel = Models\MessageChannel::where('id', $id)->where('user_id', $user->id)
+            ->eagerLoadBaseRelations()
+            ->first();
+
+            if (is_null($messageChannel)) {
+                return $this->respondBadRequest('You do not have permission to update this channel');
+            }
+
+            if (!is_null($request->group_name)) {
+                $messageChannel->group_name = $request->group_name;
+            }
+
+            if (!is_null($request->type)) {
+                $messageChannel->type = $request->type;
+            }
+
+            if (!is_null($request->currency)) {
+                $messageChannel->currency = $request->currency;
+            }
+
+            if (!is_null($request->description)) {
+                $messageChannel->description = $request->description;
+            }
+
+            $messageChannel->save();
+
+            if (!is_null($request->price)) {
+                $price = $messageChannel->prices()->first();
+                if (is_null($price)) {
+                    $messageChannel->prices()->create([
+                        'amount' => $request->price['amount'],
+                        'interval' => 'one-off',
+                        'interval_amount' => 1,
+                    ]);
+                } else {
+                    $price->amount = $request->price['amount'];
+                    $price->save();
+                }
+            }
+
+            return $this->respondWithSuccess('Content has been updated successfully', [
+                'messageChannel' => new MessageChannelResource($messageChannel),
+            ]);
+
         } catch (\Exception $exception) {
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
@@ -478,6 +555,70 @@ class MessageChannelController extends Controller
                 'current_page' => (int) $subscribers->currentPage(),
                 'items_per_page' => (int) $subscribers->perPage(),
                 'total' => (int) $subscribers->total(),
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function getCreatorAnalytics(Request $request)
+    {
+        try {
+            $user = $request->user();
+            $messageChannels = Models\MessageChannel::where('user_id', $user->id)
+            ->eagerLoadBaseRelations()
+            ->get();
+
+            $monthly_revenue = [];
+            $prev_monthly_revenue = [];
+
+            //get month over month revenues for creator
+            foreach($messageChannels as $messageChannel) {
+                //current month
+                $revenues = $messageChannel->revenues
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+                ->sum('amount');
+                $monthly_revenue[] = $revenues;
+
+                //previous month
+                $prev_revenues = $messageChannel->revenues()
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
+                ->sum('amount');
+                $prev_monthly_revenue[] = $prev_revenues;
+            }
+            $monthly_revenue = array_sum($monthly_revenue);
+            $prev_monthly_revenue = array_sum($prev_monthly_revenue);
+            $revenue_percentage = $this->calculatePercentage( $monthly_revenue, $prev_monthly_revenue);
+
+            //get month over month subscriptions for creator
+            $monthly_subscriptions = [];
+            $prev_monthly_subscriptions = [];
+            foreach($messageChannels as $messageChannel) {
+                //current month
+                $subscriptions = $messageChannel->subscriptions()
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+                ->count();
+                $monthly_subscriptions[] = $subscriptions;
+
+                //previous month
+                $prev_subscriptions = $messageChannel->subscriptions()
+                ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
+                ->count();
+                $prev_monthly_subscriptions[] = $prev_subscriptions;
+            }
+
+            $monthly_subscriptions = array_sum($monthly_subscriptions);
+            $prev_monthly_subscriptions = array_sum($prev_monthly_subscriptions);
+            $subscription_percentage = $this->calculatePercentage( $monthly_subscriptions, $prev_monthly_subscriptions);
+
+            return $this->respondWithSuccess('Message Channel Analytics retrieved successfully', [
+                'current_month_revenues' => $monthly_revenue,
+                'previous_month_revenues' => $prev_monthly_revenue,
+                'current_month_subscriptions' => $monthly_subscriptions,
+                'previous_month_subscriptions' => $prev_monthly_subscriptions,
+                'month_over_month_revenue_growth_decline' => $revenue_percentage,
+                'month_over_month_subscription_growth_decline' => $subscription_percentage,
             ]);
         } catch (\Exception $exception) {
             Log::error($exception);

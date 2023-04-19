@@ -123,7 +123,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'V1'], function () {
         Route::patch('/subscriptions/{id}', 'MessageChannelController@toggleSubscription')->name('toggle-channel-subscription');
         Route::post('discord/user', 'MessageChannelController@getUserId')->name('get-discord-access-token');
         Route::get('user/{user_id}', 'MessageChannelController@getUserMessageChannels')->name('get-user-message-channels');
-        Route::get('{id}', 'MessageChannelController@show')->name('show-message-channel');
+        Route::get('{id}', 'MessageChannelController@showMessageChannel')->name('show-message-channel');
     });
 });
 
@@ -277,9 +277,11 @@ Route::group(['middleware' => 'auth:api'], function () {
 
         Route::group(['prefix' => 'message-channels'], function () {
             Route::post('/', 'MessageChannelController@createMessageChannel')->name('create-message-channel');
+            Route::patch('/{id}', 'MessageChannelController@updateMessageChannel')->name('update-message-channel');
+            Route::get('/', 'MessageChannelController@getCreatorAnalytics')->name('get-creator-analytics');
             Route::get('subscribers/{message_channel_id}', 'MessageChannelController@listSubscribers')->name('list-all-subscribers');
         });
-
+    
         Route::group(['prefix' => 'collections'], function () {
             Route::post('/', 'CollectionController@createCollection');
             Route::patch('{id}', 'CollectionController@updateCollection');
