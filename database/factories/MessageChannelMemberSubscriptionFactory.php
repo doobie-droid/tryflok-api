@@ -22,6 +22,8 @@ class MessageChannelMemberSubscriptionFactory extends Factory
             'email' => $this->faker->unique()->safeEmail,
             'amount' => 1,
             'status' => 'active',
+            'start' => now(),
+            'end' => now()->addMonth(),
             'auto_renew' => 1,
         ];
     }

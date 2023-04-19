@@ -16,10 +16,12 @@ use App\Models\Asset;
 use App\Models\User;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\MessageChannelResource;
+use App\Http\Resources\MessageChannelMemberResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 use Carbon\Carbon;
 use App\Traits\CalculatePercentage;
+use App\Constants\Constants;
 
 class MessageChannelController extends Controller
 {
@@ -448,8 +450,8 @@ class MessageChannelController extends Controller
             }
 
             $messageChannel = Models\MessageChannel::where('id', $request->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
 
             $subscription = $messageChannel->subscriptions->where('email', $request->email)->first();
 
@@ -457,14 +459,102 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('You do not have permission to update this subscription');
             }
 
-            if (isset($request->auto_renew) && ! is_null($request->auto_renew)) {
+            if (isset($request->auto_renew) && !is_null($request->auto_renew)) {
                 $subscription->auto_renew = $request->auto_renew;
             }
 
             $subscription->save();
-            
+
             return $this->respondWithSuccess('Channel subscription was updated successfully', [
                 'message_channel' => $messageChannel
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
+    public function listSubscribers(Request $request, $message_channel_id)
+    {
+        try {
+            $page = $request->query('page', 1);
+            $limit = $request->query('limit', 10);
+            $expires_in = $request->query('expires_in', -1);
+
+            $orderBy = $request->query('order_by', 'created_at');
+            $orderDirection = $request->query('order_direction', 'desc');
+
+
+            $keyword = urldecode($request->query('keyword', ''));
+            $keywords = explode(' ', $keyword);
+            $keywords = array_diff($keywords, ['']);
+
+            $max_items_count = Constants::MAX_ITEMS_LIMIT;
+
+            $validator = Validator::make([
+                'page' => $page,
+                'limit' => $limit,
+                'expires_in' => $expires_in,
+                'keyword' => $keyword,
+                'order_by' => $orderBy,
+                'order_direction' => $orderDirection,
+            ], [
+                'page' => ['required', 'integer', 'min:1'],
+                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
+                'order_by' => ['required', 'string', 'in:created_at,end'],
+                'order_direction' => ['required', 'string', 'in:asc,desc'],
+                'expires_in' => ['required', 'integer', 'min:-1'],
+                'keyword' => ['sometimes', 'string', 'max:200'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+
+            $message_channel = Models\MessageChannel::where('id', $request->message_channel_id)->where('user_id', $request->user()->id)->first();
+
+            if (!$message_channel) {
+                return $this->respondForbidden('You do not have the permission to view the analytics for that message channel');
+            };
+
+
+            if ($expires_in != -1) {
+                $active_subscribers = Models\MessageChannelMemberSubscription::where('status', 'active')
+                    ->where('message_channel_id', $request->message_channel_id)
+                    ->where('end', '<=', now()->addDays($expires_in))
+                    ->pluck('channel_user_id');
+            } else {
+                $active_subscribers = Models\MessageChannelMemberSubscription::where('status', 'active')
+                    ->where('message_channel_id', $request->message_channel_id)
+                    ->pluck('channel_user_id');
+            }
+
+            $subscribers = Models\MessageChannelMember::where('is_active', 1)
+                ->where('message_channel_id', $request->message_channel_id)
+                ->whereIn('channel_user_id', $active_subscribers);
+
+            if (!empty($keywords)) {
+                $subscribers = $subscribers->where(function ($query) use ($keywords) {
+                    $query->where('name', 'LIKE', "%{$keywords[0]}%")
+                        ->orWhere('email', 'LIKE', "%{$keywords[0]}%");
+                    for ($i = 1; $i < count($keywords); $i++) {
+                        $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
+                            ->orWhere('email', 'LIKE', "%{$keywords[$i]}%");
+                    }
+                });
+            }
+
+
+            $subscribers = $subscribers
+                ->orderBy("{$orderBy}", $orderDirection)
+                ->paginate($limit, ['*'], 'page', $page);
+
+            return $this->respondWithSuccess('Subscribers have been listed successfully', [
+                'subscribers' =>  MessageChannelMemberResource::collection($subscribers),
+                'current_page' => (int) $subscribers->currentPage(),
+                'items_per_page' => (int) $subscribers->perPage(),
+                'total' => (int) $subscribers->total(),
             ]);
         } catch (\Exception $exception) {
             Log::error($exception);
