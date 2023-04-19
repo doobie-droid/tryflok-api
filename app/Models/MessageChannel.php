@@ -61,9 +61,6 @@ class MessageChannel extends Model
         return $this->hasMany(MessageChannelMemberSubscription::class, 'message_channel_id');
     }
 
-
-
-
     public function revenues()
     {
         return $this->morphMany(Revenue::class, 'revenueable');
