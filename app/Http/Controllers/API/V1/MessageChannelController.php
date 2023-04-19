@@ -19,10 +19,11 @@ use App\Http\Resources\MessageChannelResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 use Carbon\Carbon;
+use App\Traits\CalculatePercentage;
 
 class MessageChannelController extends Controller
 {
-
+    use calculatePercentage;
     public function getUserId(Request $request)
     {
         try {
@@ -533,29 +534,5 @@ class MessageChannelController extends Controller
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
-    }
-
-    public function calculatePercentage($current_month, $previous_month) {
-        $percentage = "0%";
-        if ($previous_month == 0 && $current_month == 0) {
-            return $percentage;
-        }
-        if ($previous_month == 0 && $current_month != 0) {
-            $percentage = "+100%";
-            return $percentage;
-        }
-        if ($previous_month != 0 && $current_month == 0) {
-            $percentage = "-100%";
-            return $percentage;
-        }
-        if ($current_month > $previous_month) {
-            $increase = $current_month - $previous_month;
-            $percentage = "+".round(($increase / $previous_month) * 100, 2)."%";
-        }
-        if ($current_month < $previous_month) {
-            $decrease = $previous_month - $current_month;
-            $percentage = "-".round(($decrease / $current_month) * 100, 2)."%";
-        }
-        return $percentage;
     }
 }
