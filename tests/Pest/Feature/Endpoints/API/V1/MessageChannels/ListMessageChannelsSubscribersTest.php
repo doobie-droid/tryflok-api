@@ -18,313 +18,176 @@ beforeEach(function () {
     ]);
     $this->member1 = Models\MessageChannelMember::factory(
         [
-            'message_channel_id' => $this->messageChannel->id
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => 12243234
         ]
     )->create();
     $this->member2 = Models\MessageChannelMember::factory(
         [
-            'message_channel_id' => $this->messageChannel->id
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => 1224321234
         ]
     )->create();
     $this->member3 = Models\MessageChannelMember::factory(
         [
-            'message_channel_id' => $this->messageChannel->id
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => 1224223234
         ]
     )->create();
-    $this->member4 = Models\MessageChannelMember::factory(
+    $this->subscription1 = Models\MessageChannelMemberSubscription::factory(
         [
-            'message_channel_id' => $this->messageChannel->id
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => $this->member1->channel_user_id,
         ]
-    )->create();
+    )->wallet()->create();
+    $this->subscription2 = Models\MessageChannelMemberSubscription::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => $this->member2->channel_user_id,
+        ]
+    )->flutterwave()->create();
+    $this->subscription3 = Models\MessageChannelMemberSubscription::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => $this->member3->channel_user_id,
+        ]
+    )->stripe()->create();
 });
 
 
 test('retrieve subscriber content fails with invalid parameters', function () {
-    $response = $this->json('GET', "/api/v1/message-channels/subscribers/channel-id");
-    dd($response);
+    $this->be($this->user);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?expires_in=-2");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'expires_in'
+            ]
+        ]);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?page=pere");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'page'
+            ]
+        ]);
+
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?page=-10");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'page'
+            ]
+        ]);
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?limit=ere");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'limit'
+            ]
+        ]);
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?limit=-30");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'limit'
+            ]
+        ]);
+
+    $max_limit_exceed = Constants\Constants::MAX_ITEMS_LIMIT + 1;
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?limit={$max_limit_exceed}");
+    $response->assertStatus(400)
+        ->assertJsonStructure([
+            'status',
+            'message',
+            'errors' => [
+                'limit'
+            ]
+        ]);
 });
 
-// test('retrieve all digiverse contents fails with invalid parameters', function () {
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?page=ere");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'page'
-//             ]
-//         ]);
+test('Message Channel retrieval fails if user is not channel owner', function () {
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?expires_in=7");
+    $response->assertStatus(401);
+});
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?page=-10");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'page'
-//             ]
-//         ]);
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?limit=ere");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'limit'
-//             ]
-//         ]);
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?limit=-30");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'limit'
-//             ]
-//         ]);
+test('Pagination works', function () {
 
-//     $max_limit_exceed = Constants\Constants::MAX_ITEMS_LIMIT + 1;
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?limit={$max_limit_exceed}");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'limit'
-//             ]
-//         ]);
+    $this->be($this->user);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?page=1&limit=2");
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertTrue(count($subscribers) === 2);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
 
-//     $keyword_excess = Str::random(201);
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?keyword={$keyword_excess}");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'keyword'
-//             ]
-//         ]);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?page=2&limit=2");
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertTrue(count($subscribers) === 1);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
+});
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?tags=fdfr3-3434f-434,dfdrg-2323-frf");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'tags.0'
-//             ]
-//         ]);
+test('Filter by subscription expiring  works', function () {
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$this->digiverse->id}/contents?creators=fdfr3-3434f-434,dfdrg-2323-frf");
-//     $response->assertStatus(400)
-//         ->assertJsonStructure([
-//             'status',
-//             'message',
-//             'errors' => [
-//                 'creators.0'
-//             ]
-//         ]);
-// });
 
-// test('unavailable contents do not get returned if user is not owner', function () {
-//     $user = Models\User::factory()->create();
-//     $this->be($user);
+    $member4 = Models\MessageChannelMember::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => 122422323334
+        ]
+    )->create();
+    $subscription_with_one_week_left = Models\MessageChannelMemberSubscription::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => $member4->channel_user_id,
+            'end' => now()->addDays(6),
+        ]
+    )->wallet()->create();
+    $member5 = Models\MessageChannelMember::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => 12242232223334
+        ]
+    )->create();
+    $subscription_with_two_weeks_left = Models\MessageChannelMemberSubscription::factory(
+        [
+            'message_channel_id' => $this->messageChannel->id,
+            'channel_user_id' => $member5->channel_user_id,
+            'end' => now()->addDays(13),
+        ]
+    )->wallet()->create();
+    $this->be($this->user);
+    $this->be($this->user);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?expires_in=7");
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertTrue(count($subscribers) === 1);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
 
-//     $digiverse = Models\Collection::factory()->digiverse()->create();
-//     Models\Content::factory()
-//         ->unavailable()
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->count(4)
-//         ->create();
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?page=1&limit=10");
-//     $response->assertStatus(200);
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals($contents, []);
-// });
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?expires_in=14");
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertTrue(count($subscribers) === 2);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
 
-// test('unavailable contents get returned if user is owner', function () {
-//     $digiverse = Models\Collection::factory()
-//         ->digiverse()
-//         ->for($this->user, 'owner')
-//         ->create();
-//     Models\Content::factory()
-//         ->unavailable()
-//         ->for($this->user, 'owner')
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->count(4)
-//         ->create();
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?page=1&limit=10");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertTrue(count($contents) === 4);
-// });
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?");
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertTrue(count($subscribers) === 5);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
+});
 
-// test('pagination works', function () {
-//     $digiverse = Models\Collection::factory()
-//         ->digiverse()
-//         ->create();
-//     $content1 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content2 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content3 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?page=1&limit=2");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertTrue(count($contents) === 2);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content1, 'id');
-//     $this->assertArrayHasObjectWithElementValue($contents, $content2, 'id');
 
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?page=2&limit=2");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertTrue(count($contents) === 1);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-// });
-
-// test('filter by tags work', function () {
-//     $tag1 = Models\Tag::factory()->create();
-//     $tag2 = Models\Tag::factory()->create();
-
-//     $digiverse = Models\Collection::factory()
-//         ->digiverse()
-//         ->create();
-//     $content1 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([$tag1])
-//         ->create();
-//     $content2 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([$tag2])
-//         ->create();
-
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?tags={$tag1->id}");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $this->assertTrue(count($response->getData()->data->contents) === 1);
-//     $contents = $response->getData()->data->contents;
-//     $this->assertArrayHasObjectWithElementValue($contents, $content1, 'id');
-
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?tags={$tag2->id}");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $this->assertTrue(count($response->getData()->data->contents) === 1);
-//     $contents = $response->getData()->data->contents;
-//     $this->assertArrayHasObjectWithElementValue($contents, $content2, 'id');
-// });
-
-// test('filter by keywords work', function () {
-//     $digiverse = Models\Collection::factory()
-//         ->digiverse()
-//         ->create();
-//     $content1 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->state([
-//             'title' => 'dsds ddtitle1dsd sds',
-//         ])
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content2 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->state([
-//             'title' => 'dsds ddtitle2dsd sds',
-//         ])
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content3 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->state([
-//             'description' => 'dsds ddtitle3dsd sds',
-//         ])
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?keyword=title1 title3");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals(count($contents), 2);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content1, 'id');
-//     $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?keyword=title2 title3");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals(count($contents), 2);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content2, 'id');
-//     $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-// });
-
-// test('filter by creators works', function () {
-//     $user1 = Models\User::factory()->create();
-//     $user2 = Models\User::factory()->create();
-//     $user3 = Models\User::factory()->create();
-
-//     $tag = Models\Tag::factory()->create();
-
-//     $digiverse = Models\Collection::factory()
-//         ->digiverse()
-//         ->create();
-//     $content1 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->for($user1, 'owner')
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content2 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->for($user2, 'owner')
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-//     $content3 = Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->for($user3, 'owner')
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->create();
-
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?creators={$user1->id},{$user3->id}");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals(count($contents), 2);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content1, 'id');
-//     $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?creators={$user2->id},{$user3->id}");
-//     $response->assertStatus(200)
-//         ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals(count($contents), 2);
-//     $this->assertArrayHasObjectWithElementValue($contents, $content2, 'id');
-//     $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-// });
-// test('contents whose lives ended more than two hours ago do not get returned', function () {
-//     $user = Models\User::factory()->create();
-//     $this->be($user);
-
-//     $digiverse = Models\Collection::factory()->digiverse()->create();
-//     Models\Content::factory()
-//         ->setDigiverse($digiverse)
-//         ->setTags([Models\Tag::factory()->create()])
-//         ->count(4)
-//         ->create([
-//             'live_ended_at' => now()->subHours(3),
-//         ]);
-//     $response = $this->json('GET', "/api/v1/digiverses/{$digiverse->id}/contents?page=1&limit=10");
-//     $response->assertStatus(200);
-//     $contents = $response->getData()->data->contents;
-//     $this->assertEquals($contents, []);
+// test('filter by name works', function () {
 // });

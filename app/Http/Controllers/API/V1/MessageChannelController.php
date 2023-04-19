@@ -16,6 +16,7 @@ use App\Models\Asset;
 use App\Models\User;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\MessageChannelResource;
+use App\Http\Resources\MessageChannelMemberResource;
 use App\Models\Configuration;
 use App\Services\MessageChannels\Discord\Service as Discord;
 use App\Constants\Constants;
@@ -403,7 +404,7 @@ class MessageChannelController extends Controller
             $limit = $request->query('limit', 10);
             $expires_in = $request->query('expires_in', -1);
 
-            $orderBy = $request->query('order_by', 'end');
+            $orderBy = $request->query('order_by', 'created_at');
             $orderDirection = $request->query('order_direction', 'desc');
 
 
@@ -418,7 +419,7 @@ class MessageChannelController extends Controller
             ], [
                 'page' => ['required', 'integer', 'min:1'],
                 'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'order_by' => ['required', 'string', 'in:created_at'],
+                'order_by' => ['required', 'string', 'in:created_at,end'],
                 'order_direction' => ['required', 'string', 'in:asc,desc'],
                 'expires_in' => ['required', 'integer', 'min:-1'],
             ]);
@@ -427,29 +428,40 @@ class MessageChannelController extends Controller
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
             }
 
+
             $message_channel = Models\MessageChannel::where('id', $request->message_channel_id)->where('user_id', $request->user()->id)->first();
 
             if (!$message_channel) {
                 return $this->respondForbidden('You do not have the permission to view the analytics for that message channel');
             };
-            $subscribers = $message_channel->members()
-                ->where('is_active', 1)
-                ->whereNull('deleted_at');
+
 
             if ($expires_in != -1) {
-                $subscribers = $message_channel->subscriberRelations($expires_in);
-            };
+                $active_subscribers = Models\MessageChannelMemberSubscription::where('status', 'active')
+                    ->where('message_channel_id', $request->message_channel_id)
+                    ->where('end', '<=', now()->addDays($expires_in))
+                    ->pluck('channel_user_id');
+            } else {
+                $active_subscribers = Models\MessageChannelMemberSubscription::where('status', 'active')
+                    ->where('message_channel_id', $request->message_channel_id)
+                    ->pluck('channel_user_id');
+            }
+
+
+
+            $subscribers = Models\MessageChannelMember::where('is_active', 1)
+                ->where('message_channel_id', $request->message_channel_id)
+                ->whereIn('channel_user_id', $active_subscribers);
 
 
             $subscribers = $subscribers
-                ->orderBy("message_channel_members_subscriptions.{$orderBy}", $orderDirection)
+                ->orderBy("{$orderBy}", $orderDirection)
                 ->paginate($limit, ['*'], 'page', $page);
 
 
-            Log::info($page, $limit, $expires_in, $orderBy, $orderDirection);
 
             return $this->respondWithSuccess('Subscribers have been listed successfully', [
-                'contents' => $subscribers,
+                'subscribers' =>  MessageChannelMemberResource::collection($subscribers),
                 'current_page' => (int) $subscribers->currentPage(),
                 'items_per_page' => (int) $subscribers->perPage(),
                 'total' => (int) $subscribers->total(),
