@@ -408,12 +408,17 @@ class MessageChannelController extends Controller
             $orderDirection = $request->query('order_direction', 'desc');
 
 
+            $keyword = urldecode($request->query('keyword', ''));
+            $keywords = explode(' ', $keyword);
+            $keywords = array_diff($keywords, ['']);
+
             $max_items_count = Constants::MAX_ITEMS_LIMIT;
 
             $validator = Validator::make([
                 'page' => $page,
                 'limit' => $limit,
                 'expires_in' => $expires_in,
+                'keyword' => $keyword,
                 'order_by' => $orderBy,
                 'order_direction' => $orderDirection,
             ], [
@@ -422,6 +427,7 @@ class MessageChannelController extends Controller
                 'order_by' => ['required', 'string', 'in:created_at,end'],
                 'order_direction' => ['required', 'string', 'in:asc,desc'],
                 'expires_in' => ['required', 'integer', 'min:-1'],
+                'keyword' => ['sometimes', 'string', 'max:200'],
             ]);
 
             if ($validator->fails()) {
@@ -447,18 +453,25 @@ class MessageChannelController extends Controller
                     ->pluck('channel_user_id');
             }
 
-
-
             $subscribers = Models\MessageChannelMember::where('is_active', 1)
                 ->where('message_channel_id', $request->message_channel_id)
                 ->whereIn('channel_user_id', $active_subscribers);
+
+            if (!empty($keywords)) {
+                $subscribers = $subscribers->where(function ($query) use ($keywords) {
+                    $query->where('name', 'LIKE', "%{$keywords[0]}%")
+                        ->orWhere('email', 'LIKE', "%{$keywords[0]}%");
+                    for ($i = 1; $i < count($keywords); $i++) {
+                        $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
+                            ->orWhere('email', 'LIKE', "%{$keywords[$i]}%");
+                    }
+                });
+            }
 
 
             $subscribers = $subscribers
                 ->orderBy("{$orderBy}", $orderDirection)
                 ->paginate($limit, ['*'], 'page', $page);
-
-
 
             return $this->respondWithSuccess('Subscribers have been listed successfully', [
                 'subscribers' =>  MessageChannelMemberResource::collection($subscribers),

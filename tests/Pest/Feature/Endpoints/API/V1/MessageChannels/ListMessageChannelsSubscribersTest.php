@@ -19,13 +19,15 @@ beforeEach(function () {
     $this->member1 = Models\MessageChannelMember::factory(
         [
             'message_channel_id' => $this->messageChannel->id,
-            'channel_user_id' => 12243234
+            'channel_user_id' => 12243234,
+            'name' => 'Douglas Leslie'
         ]
     )->create();
     $this->member2 = Models\MessageChannelMember::factory(
         [
             'message_channel_id' => $this->messageChannel->id,
-            'channel_user_id' => 1224321234
+            'channel_user_id' => 1224321234,
+            'email' => 'leslie@hotmail.com'
         ]
     )->create();
     $this->member3 = Models\MessageChannelMember::factory(
@@ -170,7 +172,7 @@ test('Filter by subscription expiring  works', function () {
         ]
     )->wallet()->create();
     $this->be($this->user);
-    $this->be($this->user);
+
     $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?expires_in=7");
     $subscribers = $response->getData()->data->subscribers;
     $this->assertTrue(count($subscribers) === 1);
@@ -188,6 +190,25 @@ test('Filter by subscription expiring  works', function () {
 });
 
 
+test('filter by keywords work', function () {
 
-// test('filter by name works', function () {
-// });
+    $this->be($this->user);
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?keyword=hotmail");
+    $response->assertStatus(200);
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertEquals(count($subscribers), 1);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
+
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?keyword=dougl");
+    $response->assertStatus(200);
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertEquals(count($subscribers), 1);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
+
+    $response = $this->json('GET', "/api/v1/message-channels/subscribers/{$this->messageChannel->id}?keyword=leslie");
+    $response->assertStatus(200);
+    $subscribers = $response->getData()->data->subscribers;
+    $this->assertEquals(count($subscribers), 2);
+    $this->assertArrayHasObjectWithElementValue($subscribers, $this->member1, 'channel_user_id');
+});
