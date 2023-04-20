@@ -564,12 +564,23 @@ class MessageChannelController extends Controller
     public function getCreatorAnalytics(Request $request, $message_channel_id)
     {
         try {
+            $validator = Validator::make(['id' => $message_channel_id], [
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
             Log::info('Get Creator Analytics started');
             $user = $request->user();
             $messageChannel = Models\MessageChannel::where('user_id', $user->id)
                 ->where('id', $message_channel_id)
                 ->eagerLoadBaseRelations()
                 ->first();
+
+            if (is_null($messageChannel)) {
+                return $this->respondBadRequest('You cannot view the analytics of this channel because you do not own it');
+            }
 
             $monthly_revenue = [];
             $prev_monthly_revenue = [];
