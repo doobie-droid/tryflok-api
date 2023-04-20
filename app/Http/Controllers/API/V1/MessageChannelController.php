@@ -564,6 +564,7 @@ class MessageChannelController extends Controller
     public function getCreatorAnalytics(Request $request, $message_channel_id)
     {
         try {
+            Log::info('Get Creator Analytics started');
             $user = $request->user();
             $messageChannel = Models\MessageChannel::where('user_id', $user->id)
                 ->where('id', $message_channel_id)
