@@ -190,7 +190,7 @@ class MessageChannelController extends Controller
                 'type' => $request->type,
             ]);
 
-            if ( ! is_null($request->description) ) {
+            if (!is_null($request->description)) {
                 $messageChannel->description = $request->description;
                 $messageChannel->save();
             }
@@ -219,7 +219,7 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function updateMessageChannel(Request $request, $id) 
+    public function updateMessageChannel(Request $request, $id)
     {
         try {
             $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
@@ -239,8 +239,8 @@ class MessageChannelController extends Controller
             $user = $request->user();
 
             $messageChannel = Models\MessageChannel::where('id', $id)->where('user_id', $user->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
 
             if (is_null($messageChannel)) {
                 return $this->respondBadRequest('You do not have permission to update this channel');
@@ -281,7 +281,6 @@ class MessageChannelController extends Controller
             return $this->respondWithSuccess('Content has been updated successfully', [
                 'messageChannel' => new MessageChannelResource($messageChannel),
             ]);
-
         } catch (\Exception $exception) {
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
@@ -562,55 +561,56 @@ class MessageChannelController extends Controller
         }
     }
 
-    public function getCreatorAnalytics(Request $request)
+    public function getCreatorAnalytics(Request $request, $message_channel_id)
     {
         try {
             $user = $request->user();
-            $messageChannels = Models\MessageChannel::where('user_id', $user->id)
-            ->eagerLoadBaseRelations()
-            ->get();
+            $messageChannel = Models\MessageChannel::where('user_id', $user->id)
+                ->where('id', $message_channel_id)
+                ->eagerLoadBaseRelations()
+                ->first();
 
             $monthly_revenue = [];
             $prev_monthly_revenue = [];
 
             //get month over month revenues for creator
-            foreach($messageChannels as $messageChannel) {
-                //current month
-                $revenues = $messageChannel->revenues
+
+            //current month
+            $revenues = $messageChannel->revenues
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
                 ->sum('amount');
-                $monthly_revenue[] = $revenues;
+            $monthly_revenue[] = $revenues;
 
-                //previous month
-                $prev_revenues = $messageChannel->revenues()
+            //previous month
+            $prev_revenues = $messageChannel->revenues()
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
                 ->sum('amount');
-                $prev_monthly_revenue[] = $prev_revenues;
-            }
+            $prev_monthly_revenue[] = $prev_revenues;
+
             $monthly_revenue = array_sum($monthly_revenue);
             $prev_monthly_revenue = array_sum($prev_monthly_revenue);
-            $revenue_percentage = $this->calculatePercentage( $monthly_revenue, $prev_monthly_revenue);
+            $revenue_percentage = $this->calculatePercentage($monthly_revenue, $prev_monthly_revenue);
 
             //get month over month subscriptions for creator
             $monthly_subscriptions = [];
             $prev_monthly_subscriptions = [];
-            foreach($messageChannels as $messageChannel) {
-                //current month
-                $subscriptions = $messageChannel->subscriptions()
+
+            //current month
+            $subscriptions = $messageChannel->subscriptions()
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
                 ->count();
-                $monthly_subscriptions[] = $subscriptions;
+            $monthly_subscriptions[] = $subscriptions;
 
-                //previous month
-                $prev_subscriptions = $messageChannel->subscriptions()
+            //previous month
+            $prev_subscriptions = $messageChannel->subscriptions()
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
                 ->count();
-                $prev_monthly_subscriptions[] = $prev_subscriptions;
-            }
+            $prev_monthly_subscriptions[] = $prev_subscriptions;
+
 
             $monthly_subscriptions = array_sum($monthly_subscriptions);
             $prev_monthly_subscriptions = array_sum($prev_monthly_subscriptions);
-            $subscription_percentage = $this->calculatePercentage( $monthly_subscriptions, $prev_monthly_subscriptions);
+            $subscription_percentage = $this->calculatePercentage($monthly_subscriptions, $prev_monthly_subscriptions);
 
             return $this->respondWithSuccess('Message Channel Analytics retrieved successfully', [
                 'current_month_revenues' => $monthly_revenue,
