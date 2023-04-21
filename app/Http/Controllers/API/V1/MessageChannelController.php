@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use App\Services\MessageChannels\Telegram\TelegramService as Telegram;
 use App\Jobs\MessageChannels\MessageChannelSubscription as MessageChannelSubscriptionJob;
+use App\Jobs\MessageChannels\MessageChannelDeletion as MessageChannelDeletionJob;
 use App\Services\Payment\Providers\Flutterwave\Flutterwave;
 use App\Services\Payment\Providers\Stripe\Stripe as StripePayment;
 use App\Models;
@@ -561,6 +562,48 @@ class MessageChannelController extends Controller
         }
     }
 
+    public function deleteMessageChannel(Request $request, $id)
+    {
+
+        try {
+            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
+                'delete_reason' => ['sometimes', 'string',],
+                'id' => ['required', 'string', 'exists:message_channels,id,deleted_at,NULL'],
+            ]);
+
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
+
+            $message_channels = Models\MessageChannel::all();
+            Log::info(json_encode($message_channels));
+
+            $message_channel = Models\MessageChannel::where('id', $request->id)->where('user_id', $request->user()->id)->eagerLoadBaseRelations()->first();
+
+            if (!$message_channel) {
+                return $this->respondForbidden('You do not have the permission to delete this channel');
+            };
+
+            if (!$request->delete_reason) {
+                $request->delete_reason = 'None Provided';
+            }
+
+
+            MessageChannelDeletionJob::dispatch([
+                'message_channel' => $message_channel
+            ]);
+
+            $message_channel->delete_reason = $request->delete_reason;
+            $message_channel->save();
+            $message_channel->delete();
+            return $this->respondWithSuccess('Channel deleted successfully', [
+                'messageChannel' => new MessageChannelResource($message_channel),
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
     public function getCreatorAnalytics(Request $request, $message_channel_id)
     {
         try {
