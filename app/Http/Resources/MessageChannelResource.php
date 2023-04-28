@@ -18,7 +18,18 @@ class MessageChannelResource extends JsonResource
         $parent = parent::toArray($request);
         return array_merge($parent, [
             'owner' => new UserResource($this->whenLoaded('owner')),
-            'prices' => $this->whenLoaded('prices')
+            'prices' => $this->whenLoaded('prices'),
+            'cover' => $this->getCover()
         ]);
+    }
+
+    private function getCover()
+    {
+        $cover = $this->whenLoaded('cover');
+        if (!is_null($cover)) {
+            return $this->cover->first();
+        }
+
+        return null;
     }
 }

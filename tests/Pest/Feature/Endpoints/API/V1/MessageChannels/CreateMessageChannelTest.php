@@ -1,6 +1,7 @@
 <?php
 
 use App\Models;
+use Google\Service\Bigquery\Model;
 use Tests\MockData;
 
 beforeEach(function () {
@@ -91,5 +92,43 @@ test('create message channel works for discord', function () {
         'user_id' => $this->user->id,
         'provider' => $this->discord_request['provider'],
         'type' => $this->discord_request['type'],
+    ]);
+});
+
+test('cover picture attachment works for message channel', function () {
+    $this->be($this->user);
+    stub_request("https://discord.com/api/guilds/{$this->discord_group_id}", MockData\MessageChannel::getGuildDetails());
+    $image = Models\Asset::factory()->create();
+    $discord_request =   [
+        'group_name' => $this->discord_group_name,
+        "group_id" => $this->discord_group_id,
+        'provider' => 'discord',
+        'type' => 'group',
+        'cover' => [
+            'asset_id' => $image->id
+        ],
+        'price' => [
+            'amount' => 10,
+        ],
+        'currency' => 'USD',
+    ];
+    $response = $this->json('POST', '/api/v1/message-channels', $discord_request);
+    $response->assertStatus(200)->assertJson([
+        'message' => 'Channel creation was successful',
+    ]);
+
+    //the name of the group should reflect the name of the discord server
+    $this->assertDatabaseHas('message_channels', [
+        'group_channel_id' => $this->discord_group_id,
+        'group_name' => MockData\MessageChannel::getGuildDetails()['name'],
+        'user_id' => $this->user->id,
+        'provider' => $this->discord_request['provider'],
+        'type' => $this->discord_request['type'],
+    ]);
+
+    $this->assertDatabaseHas('assetables', [
+        'asset_id'    =>    $image->id,
+        'assetable_id' => $response->getData()->data->message_channel->id,
+        'assetable_type'    =>    Models\MessageChannel::class
     ]);
 });

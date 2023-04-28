@@ -23,6 +23,7 @@ use App\Services\MessageChannels\Discord\Service as Discord;
 use Carbon\Carbon;
 use App\Traits\CalculatePercentage;
 use App\Constants\Constants;
+use App\Rules\AssetType as AssetTypeRule;
 
 class MessageChannelController extends Controller
 {
@@ -112,6 +113,7 @@ class MessageChannelController extends Controller
                 'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
                 'currency' => ['sometimes', 'nullable', 'string'],
                 'description' => ['sometimes', 'nullable', 'string'],
+                'cover.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('image')],
             ]);
             if ($validator->fails()) {
                 return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
@@ -207,6 +209,13 @@ class MessageChannelController extends Controller
                 'share' => 100,
             ]);
 
+            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
+                $messageChannel->cover()->attach($request->cover['asset_id'], [
+                    'id' => Str::uuid(),
+                    'purpose' => 'cover',
+                ]);
+            }
+
             $messageChannel = Models\MessageChannel::where('id', $messageChannel->id)
                 ->eagerLoadBaseRelations()
                 ->first();
@@ -231,6 +240,7 @@ class MessageChannelController extends Controller
                 'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
                 'currency' => ['sometimes', 'nullable', 'string'],
                 'description' => ['sometimes', 'nullable', 'string'],
+                'cover.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('image')],
             ]);
 
             if ($validator->fails()) {
@@ -246,6 +256,21 @@ class MessageChannelController extends Controller
             if (is_null($messageChannel)) {
                 return $this->respondBadRequest('You do not have permission to update this channel');
             }
+
+            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
+                $oldCover = $messageChannel->cover()->first();
+                if (!is_null($oldCover)) {
+                    $messageChannel->cover()->detach($oldCover->id);
+                    $oldCover->delete();
+                }
+
+                $messageChannel->cover()->attach($request->cover['asset_id'], [
+                    'id' => Str::uuid(),
+                    'purpose' => 'cover',
+                ]);
+            }
+
+
 
             if (!is_null($request->group_name)) {
                 $messageChannel->group_name = $request->group_name;
@@ -263,6 +288,8 @@ class MessageChannelController extends Controller
                 $messageChannel->description = $request->description;
             }
 
+
+
             $messageChannel->save();
 
             if (!is_null($request->price)) {
@@ -279,6 +306,9 @@ class MessageChannelController extends Controller
                 }
             }
 
+            $messageChannel = Models\MessageChannel::where('id', $id)->where('user_id', $user->id)
+                ->eagerLoadBaseRelations()
+                ->first();
             return $this->respondWithSuccess('Content has been updated successfully', [
                 'messageChannel' => new MessageChannelResource($messageChannel),
             ]);

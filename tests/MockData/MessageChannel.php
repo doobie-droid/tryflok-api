@@ -172,6 +172,7 @@ class MessageChannel
         'user_id',
         'provider',
         'type',
+        'cover' => [],
         'owner' => [
             'id',
             'email',
