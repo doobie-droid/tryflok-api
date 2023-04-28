@@ -309,7 +309,7 @@ class MessageChannelController extends Controller
             $messageChannel = Models\MessageChannel::where('id', $id)->where('user_id', $user->id)
                 ->eagerLoadBaseRelations()
                 ->first();
-            return $this->respondWithSuccess('Content has been updated successfully', [
+            return $this->respondWithSuccess('Channel has been updated successfully', [
                 'messageChannel' => new MessageChannelResource($messageChannel),
             ]);
         } catch (\Exception $exception) {
