@@ -66,14 +66,20 @@ class MessageChannel extends Model
         return $this->morphMany(Revenue::class, 'revenueable');
     }
 
+    public function cover()
+    {
+        return $this->morphToMany(Asset::class, 'assetable')->wherePivot('purpose', 'cover');
+    }
+
     public function scopeEagerLoadBaseRelations($mainQuery, string $message_channel_id = '')
     {
         return $mainQuery->with('owner')
-        ->with('subscribers')
-        ->with('members')
-        ->with('benefactors')
-        ->with('subscriptions')
-        ->with('prices')
-        ->with('revenues');
+            ->with('subscribers')
+            ->with('cover')
+            ->with('members')
+            ->with('benefactors')
+            ->with('subscriptions')
+            ->with('prices')
+            ->with('revenues');
     }
 }
