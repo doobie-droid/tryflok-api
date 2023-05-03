@@ -137,7 +137,7 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
                 'provider_id' => $provider_id,
                 'payer_email' => $channelMemberSubscription->email,
                 'paymentable_id' => $message_channel->id,
-                'paymentable_type' => 'message_channel'
+                'paymentable_type' => 'App\\Models\\MessageChannel'
             ]);
 
             $platform_charge = Constants::NORMAL_CREATOR_CHARGE;
@@ -149,7 +149,7 @@ class MessageChannelSubscriptionRenewal implements ShouldQueue
             foreach ($message_channel->benefactors as $benefactor) {
                 $benefactorUser = Models\Revenue::create([
                     'user_id' => $message_channel->user_id,
-                    'revenueable_type' => 'message_channel',
+                    'revenueable_type' => 'App\\Models\\MessageChannel',
                     'revenueable_id' => $message_channel->id,
                     'amount' => $amount,
                     'payment_processor_fee' => 0,
