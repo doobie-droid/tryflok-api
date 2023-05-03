@@ -21,9 +21,84 @@ use Illuminate\Support\Str;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use App\Jobs\Users\SendEmailToReferrer as SendEmailToReferrerJob;
 use Illuminate\Support\Facades\Cookie;
+use App\DTOs\Auth\Requests\LoginDTO;
+use App\Interactors\Auth\LoginInteractor;
 
 class AuthController extends Controller
 {
+    /**
+     * @OA\Post(
+     *      path="/auth/login",
+     *      operationId="loginUser",
+     *      tags={"Auth"},
+     *      summary="Login user",
+     *      description="Logs in user",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/LoginRequest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="User logged in successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="user",
+     *                           ref="#/components/schemas/User"
+     *                         ),
+     *                      @OA\Property(
+     *                           property="token",
+     *                           type="string",
+     *                           description="JWT authentication token"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
+    public function login(Request $request)
+    {   
+        try {
+            $loginDTO = new LoginDTO($request->all());
+            if (! (
+                    Auth::attempt(['email' => $loginDTO->username, 'password' => $loginDTO->password]) || 
+                    Auth::attempt(['username' => $loginDTO->username, 'password' => $loginDTO->password])
+                )
+            ) {
+                return $this->respondBadRequest('User credentials do not match our record');
+            }
+
+            $user = LoginInteractor::execute($loginDTO);
+
+            return $this->respondWithSuccess('Login successful', [
+                'user' => new UserWithSensitiveResource($user),
+                'token' => JWTAuth::fromUser(Auth::user()),
+            ]);
+        }catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
+
     public function register(Request $request)
     {
         try {
@@ -206,56 +281,7 @@ class AuthController extends Controller
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
     }
-
-    public function login(Request $request)
-    {
-        try {
-            $validator = Validator::make($request->all(), [
-                'username' => ['required', 'string', 'max:255'],
-                'password' => ['required', 'string'],
-                'firebase_token' => ['sometimes', 'nullable','string'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            if (Auth::attempt(['email' => $request->username, 'password' => $request->password]) || Auth::attempt(['username' => $request->username, 'password' => $request->password])) {
-                $user = Auth::user();
-                $token = JWTAuth::fromUser($user);
-                $wallet = $user->wallet()->first();
-                if (is_null($wallet)) {
-                    $user->wallet()->create([]);
-                }
-                $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', Auth::user()->id)->first();
-
-                if (! is_null($request->firebase_token)) {
-                    $firebase_token = $user->notificationTokens()->where('token', $request->firebase_token)->first();
-                    if (is_null($firebase_token)) {
-                        $user->notificationTokens()->create([
-                            'token' => $request->firebase_token,
-                        ]);
-                    }
-                }
-                
-                $key = "Authorization";
-                $secure = true;
-                $path = '/';
-                $domain = '.tryflok.com';
-                $time_in_minutes = 2 * 60;
-                Cookie::queue($key, "Bearer {$token}", $time_in_minutes, $path, $domain, $secure);
-                return $this->respondWithSuccess('Login successful', [
-                    'user' => new UserResourceWithSensitive($user),
-                    'token' => $token,
-                ]);
-            } else {
-                return $this->respondBadRequest('User credentials do not match our record');
-            }
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
-    }
-
+  
     public function loginViaOtp(Request $request)
     {
         try {
