@@ -667,7 +667,7 @@ class MessageChannelController extends Controller
             $monthly_revenue[] = $revenues;
 
             //previous month
-            $prev_revenues = $messageChannel->revenues()
+            $prev_revenues = $messageChannel->revenues
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
                 ->sum('amount');
             $prev_monthly_revenue[] = $prev_revenues;
@@ -681,13 +681,13 @@ class MessageChannelController extends Controller
             $prev_monthly_subscriptions = [];
 
             //current month
-            $subscriptions = $messageChannel->subscriptions()
+            $subscriptions = $messageChannel->subscriptions
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
                 ->count();
             $monthly_subscriptions[] = $subscriptions;
 
             //previous month
-            $prev_subscriptions = $messageChannel->subscriptions()
+            $prev_subscriptions = $messageChannel->subscriptions
                 ->whereBetween('created_at', [Carbon::now()->startOfMonth()->subMonth(), Carbon::now()->endOfMonth()->subMonth()])
                 ->count();
             $prev_monthly_subscriptions[] = $prev_subscriptions;

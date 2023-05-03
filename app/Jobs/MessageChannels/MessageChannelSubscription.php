@@ -67,7 +67,7 @@ class MessageChannelSubscription implements ShouldQueue
                 'provider_id' => $this->data['provider_id'],
                 'payer_email' => $this->data['email'],
                 'paymentable_id' => $this->data['message_channel']->id,
-                'paymentable_type' => 'message_channel'
+                'paymentable_type' => 'App\\Models\\MessageChannel'
             ]);
 
             $platform_charge = Constants::NORMAL_CREATOR_CHARGE;
@@ -79,7 +79,7 @@ class MessageChannelSubscription implements ShouldQueue
             foreach ($this->data['message_channel']->benefactors as $benefactor) {
                 $benefactorUser = Models\Revenue::create([
                     'user_id' => $this->data['message_channel']->user_id,
-                    'revenueable_type' => 'message_channel',
+                    'revenueable_type' => 'App\\Models\\MessageChannel',
                     'revenueable_id' => $this->data['message_channel']->id,
                     'amount' => $amount,
                     'payment_processor_fee' => 0,
