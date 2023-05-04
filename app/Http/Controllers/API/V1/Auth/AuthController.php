@@ -91,6 +91,8 @@ class AuthController extends Controller
 
             $user = LoginInteractor::execute($loginDTO);
 
+            Log::info('this tha user');
+            Log::info($user);
             return $this->respondWithSuccess('Login successful', [
                 'user' => new UserWithSensitiveResource($user),
                 'token' => JWTAuth::fromUser(Auth::user()),
