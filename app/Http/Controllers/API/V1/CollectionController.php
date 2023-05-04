@@ -17,6 +17,10 @@ use Illuminate\Support\Str;
 use App\Interactors\Digiverses\CreateDigiverseInteractor;
 use App\DTOs\Digiverses\Requests\ShowDigiverseDTO;
 use App\Interactors\Digiverses\ShowDigiverseInteractor;
+use App\DTOs\Digiverses\Requests\UpdateDigiverseDTO;
+use App\Interactors\Digiverses\UpdateDigiverseInteractor;
+use App\DTOs\Collections\Requests\CreateCollectionDTO;
+use App\Interactors\Collections\CreateCollectionInteractor;
 
 class CollectionController extends Controller
 {
@@ -79,77 +83,55 @@ class CollectionController extends Controller
         }
     }
 
+    /**
+     * @OA\Post(
+     *      path="/collections/",
+     *      operationId="createCollections",
+     *      tags={"Collections"},
+     *      summary="Create Collection",
+     *      description="Creates a new collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/createCollectionRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function createCollection(Request $request)
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
-                'title' => ['required', 'string'],
-                'description' => ['required', 'string'],
-                'cover.asset_id' => ['required', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'price' => ['required'],
-                'price.amount' => ['required', 'min:0', 'numeric', 'max:10000'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-            ]);
+            $collectionDTO = new CreateCollectionDTO($request->all());
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $user = $request->user();
-            $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
-            if (is_null($digiverse)) {
-                return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
-            }
-
-            if ($digiverse->user_id !== $user->id) {
-                return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-            }
-
-            $collection = Collection::create([
-                'title' => $request->title,
-                'description' => $request->description,
-                'user_id' => $user->id,
-                'type' => 'collection',
-                'is_available' => 1,
-                'approved_by_admin' => 1,
-                'show_only_in_collections' => 0,
-                'views' => 0,
-                'is_challenge' => 0,
-            ]);
-
-            $digiverse->childCollections()->attach($collection->id, [
-                'id' => Str::uuid(),
-            ]);
-
-            $collection->benefactors()->create([
-                'user_id' => $user->id,
-                'share' => 100,
-            ]);
-
-            $collection->prices()->create([
-                'amount' => $request->price['amount'],
-                'interval' => 'one-off',
-                'interval_amount' => 1,
-            ]);
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag_id) {
-                    $collection->tags()->attach($tag_id, [
-                        'id' => Str::uuid(),
-                    ]);
-                }
-            }
-
-            $collection->cover()->attach($request->cover['asset_id'], [
-                'id' => Str::uuid(),
-                'purpose' => 'cover',
-            ]);
-
-            $collection = Collection::where('id', $collection->id)
-                ->eagerLoadBaseRelations()
-                ->first();
+            $collection = CreateCollectionInteractor::execute($collectionDTO);            
 
             return $this->respondWithSuccess('Collection has been created successfully.', [
                 'collection' => new CollectionResource($collection),
@@ -199,6 +181,7 @@ class CollectionController extends Controller
      *       )
      *     )
      */
+
     public function showDigiverse(Request $request, $id)
     {
         try {
@@ -244,107 +227,66 @@ class CollectionController extends Controller
         }
     }
 
+    /**
+     * @OA\Patch(
+     *      path="/digiverses/",
+     *      operationId="updateDigiverse",
+     *      tags={"Digiverse"},
+     *      summary="Update Digiverse",
+     *      description="Updates an existing digiverse",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/updateDigiverseRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Digiverse updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+    
     public function updateDigiverse(Request $request, $id)
     {
         try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-                'title' => ['sometimes', 'nullable', 'string'],
-                'description' => ['sometimes', 'nullable', 'string'],
-                'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'trailer.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('video')],
-                'is_available' => ['sometimes', 'integer', 'min:0', 'max:1'],
-                'price' => ['sometimes', 'nullable'],
-                'price.id' => ['sometimes', 'exists:prices,id,deleted_at,NULL'],
-                'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
-                'price.interval' => ['sometimes', 'string', 'in:one-off,monthly'],
-                'price.interval_amount' => ['sometimes', 'nullable', 'integer', 'size:1'],
-                'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'tags.*.action' => ['required', 'string', 'in:add,remove'],
-                'max_subscribers' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            ]);
+            Log::error($request);
+            // $digiverseDTO = new UpdateDigiverseDTO($request->all());
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+            // $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO);            
 
-            $user = $request->user();
-            $digiverse = Collection::where('id', $id)
-                ->eagerLoadBaseRelations()
-                ->first();
-            $digiverse->fill($request->only('title', 'description', 'is_available', 'max_subscribers'));
-            $digiverse->save();
-
-            if (isset($request->price) && array_key_exists('id', $request->price)) {
-                $price = $digiverse->prices()->where('id', $request->price['id'])->first();
-
-                if (array_key_exists('amount', $request->price) && !is_null($request->price['amount'])) {
-                    $price->amount = $request->price['amount'];
-                }
-
-                if (array_key_exists('interval', $request->price) && !is_null($request->price['interval'])) {
-                    $price->interval = $request->price['interval'];
-                }
-
-                if (array_key_exists('interval_amount', $request->price) && !is_null($request->price['interval_amount'])) {
-                    $price->interval_amount = $request->price['interval_amount'];
-                }
-
-                $price->save();
-            }
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
-                $oldCover = $digiverse->cover()->first();
-                if (!is_null($oldCover)) {
-                    $digiverse->cover()->detach($oldCover->id);
-                    $oldCover->delete();
-                }
-
-                $digiverse->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            if (!is_null($request->trailer) && array_key_exists('asset_id', $request->trailer) && !is_null($request->trailer['asset_id']) && $request->trailer['asset_id'] != '') {
-                $oldTrailer = $digiverse->trailerVideo()->first();
-                if (!is_null($oldTrailer)) {
-                    $digiverse->trailerVideo()->detach($oldTrailer->id);
-                    $oldTrailer->delete();
-                }
-
-                $digiverse->trailerVideo()->attach($request->trailer['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'trailer',
-                ]);
-            }
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag) {
-                    switch ($tag['action']) {
-                        case 'add':
-                            $digiverse->tags()->syncWithoutDetaching([
-                                $tag['id'] => [
-                                    'id' => Str::uuid(),
-                                ],
-                            ]);
-                            break;
-                        case 'remove':
-                            $digiverse->tags()->detach($tag['id']);
-                            break;
-                    }
-                }
-            }
-
-            return $this->respondWithSuccess('Digiverse updated successfully.', [
-                'digiverse' => new CollectionResource($digiverse),
-            ]);
+            // return $this->respondWithSuccess('Digiverse updated successfully.', [
+            //     'digiverse' => new CollectionResource($digiverse),
+            // ]);
         } catch (\Exception $exception) {
             Log::error($exception);
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
-    }
+    }   
 
     public function addOrRemoveContent(Request $request, $id)
     {
