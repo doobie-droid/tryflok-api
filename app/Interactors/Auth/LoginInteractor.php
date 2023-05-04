@@ -17,10 +17,19 @@ class LoginInteractor implements InteractorInterface {
         }
 
         // To Do: use single view relations instead of base relations
-        $user = Models\User::where('id', Auth::user()->id)->eagerLoadBaseRelations()->first();
+        //I commented this out because in the initial login, the user needs a lot more than what this provides 
+        //It's up to you to refactor this to use single view relations
+        // $user = Models\User::where('id', Auth::user()->id)->eagerLoadBaseRelations()->first();
 
+        $user = Models\User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', Auth::user()->id)->first();
+
+        $wallet = $user->wallet()->first();
+        if (is_null($wallet)) {
+            $user->wallet()->create([]);
+        }
+              
         self::setupNotificationToken($dto, $user);
-
+        
         return $user;
     }
 
