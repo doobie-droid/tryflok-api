@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\V1;
 
 use App\Constants\Constants;
+use App\DTOs\Digiverses\Requests\CreateDigiverseDTO;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CollectionResource;
 use App\Models\Collection;
@@ -19,83 +20,13 @@ class CollectionController extends Controller
     public function createDigiverse(Request $request)
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'title' => ['required', 'string'],
-                'description' => ['required', 'string'],
-                'cover.asset_id' => ['required', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'trailer.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('video')],
-                'price' => ['required'],
-                'price.amount' => ['required', 'min:0', 'numeric', 'max:10000'],
-                'price.interval' => ['required', 'string', 'in:one-off,monthly'],
-                'price.interval_amount' => ['required','min:1', 'max:1', 'numeric', 'integer'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'is_challenge' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
-                'max_subscribers' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            ]);
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+            $digiverseDTO = new CreateDigiverseDTO($request->all());
 
-            $user = $request->user();
 
-            $is_challenge = 0;
-            if (isset($request->is_challenge) && (int) $request->is_challenge === 1) {
-                $is_challenge = 1;
-            }
+            $digiverse = LoginInteractor::execute($digiverseDTO);
 
-            $digiverse = Collection::create([
-                'title' => $request->title,
-                'description' => $request->description,
-                'user_id' => $user->id,
-                'type' => 'digiverse',
-                'is_available' => 1,
-                'approved_by_admin' => 1,
-                'show_only_in_collections' => 0,
-                'views' => 0,
-                'is_challenge' => $is_challenge,
-            ]);
 
-            if ( ! is_null($request->max_subscribers)) {
-                $digiverse->max_subscribers = $request->max_subscribers;
-                $digiverse->save();
-            }
-
-            $digiverse->benefactors()->create([
-                'user_id' => $user->id,
-                'share' => 100,
-            ]);
-
-            $digiverse->prices()->create([
-                'amount' => $request->price['amount'],
-                'interval' => $request->price['interval'],
-                'interval_amount' => $request->price['interval_amount'],
-            ]);
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag_id) {
-                    $digiverse->tags()->attach($tag_id, [
-                        'id' => Str::uuid(),
-                    ]);
-                }
-            }
-
-            $digiverse->cover()->attach($request->cover['asset_id'], [
-                'id' => Str::uuid(),
-                'purpose' => 'cover',
-            ]);
-
-            if (isset($request->trailer)) {
-                $digiverse->cover()->attach($request->trailer['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'trailer',
-                ]);
-            }
-
-            $digiverse = Collection::where('id', $digiverse->id)
-            ->eagerLoadBaseRelations()
-            ->first();
 
             return $this->respondWithSuccess('Digiverse has been created successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
@@ -175,8 +106,8 @@ class CollectionController extends Controller
             ]);
 
             $collection = Collection::where('id', $collection->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
 
             return $this->respondWithSuccess('Collection has been created successfully.', [
                 'collection' => new CollectionResource($collection),
@@ -205,8 +136,8 @@ class CollectionController extends Controller
             }
 
             $digiverse = Collection::where('id', $id)
-            ->eagerLoadBaseRelations($user_id)
-            ->first();
+                ->eagerLoadBaseRelations($user_id)
+                ->first();
             $digiverse->content_types_available = $digiverse->contentTypesAvailable($user_id);
             return $this->respondWithSuccess('Digiverse retrieved successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
@@ -235,8 +166,8 @@ class CollectionController extends Controller
             }
 
             $collection = Collection::where('id', $id)
-            ->eagerLoadBaseRelations($user_id)
-            ->first();
+                ->eagerLoadBaseRelations($user_id)
+                ->first();
             $collection->content_types_available = $collection->contentTypesAvailable($user_id);
             return $this->respondWithSuccess('Collection retrieved successfully.', [
                 'collection' => new CollectionResource($collection),
@@ -274,49 +205,49 @@ class CollectionController extends Controller
 
             $user = $request->user();
             $digiverse = Collection::where('id', $id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
             $digiverse->fill($request->only('title', 'description', 'is_available', 'max_subscribers'));
             $digiverse->save();
 
             if (isset($request->price) && array_key_exists('id', $request->price)) {
                 $price = $digiverse->prices()->where('id', $request->price['id'])->first();
 
-                if (array_key_exists('amount', $request->price) && ! is_null($request->price['amount'])) {
+                if (array_key_exists('amount', $request->price) && !is_null($request->price['amount'])) {
                     $price->amount = $request->price['amount'];
                 }
 
-                if (array_key_exists('interval', $request->price) && ! is_null($request->price['interval'])) {
+                if (array_key_exists('interval', $request->price) && !is_null($request->price['interval'])) {
                     $price->interval = $request->price['interval'];
                 }
 
-                if (array_key_exists('interval_amount', $request->price) && ! is_null($request->price['interval_amount'])) {
+                if (array_key_exists('interval_amount', $request->price) && !is_null($request->price['interval_amount'])) {
                     $price->interval_amount = $request->price['interval_amount'];
                 }
 
                 $price->save();
             }
 
-            if (! is_null($request->cover) && array_key_exists('asset_id', $request->cover) && ! is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
+            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
                 $oldCover = $digiverse->cover()->first();
-                if (! is_null($oldCover)) {
+                if (!is_null($oldCover)) {
                     $digiverse->cover()->detach($oldCover->id);
                     $oldCover->delete();
                 }
-                
+
                 $digiverse->cover()->attach($request->cover['asset_id'], [
                     'id' => Str::uuid(),
                     'purpose' => 'cover',
                 ]);
             }
 
-            if (! is_null($request->trailer) && array_key_exists('asset_id', $request->trailer) && ! is_null($request->trailer['asset_id']) && $request->trailer['asset_id'] != '') {
+            if (!is_null($request->trailer) && array_key_exists('asset_id', $request->trailer) && !is_null($request->trailer['asset_id']) && $request->trailer['asset_id'] != '') {
                 $oldTrailer = $digiverse->trailerVideo()->first();
-                if (! is_null($oldTrailer)) {
+                if (!is_null($oldTrailer)) {
                     $digiverse->trailerVideo()->detach($oldTrailer->id);
                     $oldTrailer->delete();
                 }
-                
+
                 $digiverse->trailerVideo()->attach($request->trailer['asset_id'], [
                     'id' => Str::uuid(),
                     'purpose' => 'trailer',
@@ -365,18 +296,18 @@ class CollectionController extends Controller
 
             $user_id = $request->user()->id;
             $collection = Collection::where('id', $id)
-            ->eagerLoadBaseRelations($user_id)
-            ->first();
+                ->eagerLoadBaseRelations($user_id)
+                ->first();
 
-            if (! is_null($request->contents) && is_array($request->contents)) {
+            if (!is_null($request->contents) && is_array($request->contents)) {
                 foreach ($request->contents as $contentData) {
                     if ($contentData['action'] === 'add') {
                         $collection->contents()
-                        ->syncWithoutDetaching([
-                            $contentData['id'] => [
-                                'id' => Str::uuid(),
-                            ],
-                        ]);
+                            ->syncWithoutDetaching([
+                                $contentData['id'] => [
+                                    'id' => Str::uuid(),
+                                ],
+                            ]);
                     }
 
                     if ($contentData['action'] === 'remove') {
@@ -384,7 +315,7 @@ class CollectionController extends Controller
                     }
                 }
             }
-            
+
             $collection->content_types_available = $collection->contentTypesAvailable($user_id);
             return $this->respondWithSuccess('Collection contents updated successfully.', [
                 'collection' => new CollectionResource($collection),
@@ -416,27 +347,27 @@ class CollectionController extends Controller
 
             $user = $request->user();
             $collection = Collection::where('id', $id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
             $collection->fill($request->only('title', 'description', 'is_available'));
             $collection->save();
 
             if (isset($request->price) && array_key_exists('id', $request->price)) {
                 $price = $collection->prices()->first();
 
-                if (array_key_exists('amount', $request->price) && ! is_null($request->price['amount'])) {
+                if (array_key_exists('amount', $request->price) && !is_null($request->price['amount'])) {
                     $price->amount = $request->price['amount'];
                 }
                 $price->save();
             }
 
-            if (! is_null($request->cover) && array_key_exists('asset_id', $request->cover) && ! is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
+            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
                 $oldCover = $collection->cover()->first();
-                if (! is_null($oldCover)) {
+                if (!is_null($oldCover)) {
                     $collection->cover()->detach($oldCover->id);
                     $oldCover->delete();
                 }
-                
+
                 $collection->cover()->attach($request->cover['asset_id'], [
                     'id' => Str::uuid(),
                     'purpose' => 'cover',
@@ -523,22 +454,22 @@ class CollectionController extends Controller
             }
 
             $digiverses = Collection::where('type', 'digiverse')
-            ->where('is_available', 1)
-            ->where('approved_by_admin', 1)
-            ->where('is_adult', 0)
-            ->where('show_only_in_collections', 0)
-            ->whereHas('contents', function (Builder $query) {
-                $query->where('is_available', 1)->where('approved_by_admin', 1)
-                ->whereNull('archived_at')
-                ->where(function ($query) {
-                    $query->whereNull('live_ended_at')->orWhereDate('live_ended_at', '>=', now()->subHours(12));
+                ->where('is_available', 1)
+                ->where('approved_by_admin', 1)
+                ->where('is_adult', 0)
+                ->where('show_only_in_collections', 0)
+                ->whereHas('contents', function (Builder $query) {
+                    $query->where('is_available', 1)->where('approved_by_admin', 1)
+                        ->whereNull('archived_at')
+                        ->where(function ($query) {
+                            $query->whereNull('live_ended_at')->orWhereDate('live_ended_at', '>=', now()->subHours(12));
+                        });
                 });
-            });
 
-            if (! empty($keywords)) {
+            if (!empty($keywords)) {
                 $digiverses = $digiverses->where(function ($query) use ($keywords) {
                     $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                    ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
+                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
                     for ($i = 1; $i < count($keywords); $i++) {
                         $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
                             ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
@@ -546,13 +477,13 @@ class CollectionController extends Controller
                 });
             }
 
-            if (! empty($tags)) {
+            if (!empty($tags)) {
                 $digiverses = $digiverses->whereHas('tags', function (Builder $query) use ($tags) {
                     $query->whereIn('tags.id', $tags);
                 });
             }
 
-            if (! empty($creators)) {
+            if (!empty($creators)) {
                 $digiverses = $digiverses->whereIn('user_id', $creators);
             }
 
@@ -563,9 +494,9 @@ class CollectionController extends Controller
             }
 
             $digiverses = $digiverses
-            ->eagerLoadBaseRelations($user_id)
-            ->orderBy('collections.created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
+                ->eagerLoadBaseRelations($user_id)
+                ->orderBy('collections.created_at', 'desc')
+                ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('Digiverses retrieved successfully', [
                 'digiverses' => CollectionResource::collection($digiverses),
@@ -655,10 +586,10 @@ class CollectionController extends Controller
                 $collections = $collections->where('is_available', 1)->where('approved_by_admin', 1);
             }
 
-            if (! empty($keywords)) {
+            if (!empty($keywords)) {
                 $collections = $collections->where(function ($query) use ($keywords) {
                     $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                    ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
+                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
                     for ($i = 1; $i < count($keywords); $i++) {
                         $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
                             ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
@@ -666,24 +597,24 @@ class CollectionController extends Controller
                 });
             }
 
-            if (! empty($types)) {
+            if (!empty($types)) {
                 $collections = $collections->whereIn('type', $types);
             }
 
-            if (! empty($tags)) {
+            if (!empty($tags)) {
                 $collections = $collections->whereHas('tags', function (Builder $query) use ($tags) {
                     $query->whereIn('tags.id', $tags);
                 });
             }
 
-            if (! empty($creators)) {
+            if (!empty($creators)) {
                 $collections = $collections->whereIn('user_id', $creators);
             }
 
             $collections = $collections
-            ->eagerLoadBaseRelations($user_id)
-            ->orderBy("collections.{$orderBy}", $orderDirection)
-            ->paginate($limit, ['*'], 'page', $page);
+                ->eagerLoadBaseRelations($user_id)
+                ->orderBy("collections.{$orderBy}", $orderDirection)
+                ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('Collections retrieved successfully', [
                 'collections' => CollectionResource::collection($collections),
@@ -745,10 +676,10 @@ class CollectionController extends Controller
 
             $digiverses = Collection::where('type', 'digiverse')->where('user_id', $request->user()->id);
 
-            if (! empty($keywords)) {
+            if (!empty($keywords)) {
                 $digiverses = $digiverses->where(function ($query) use ($keywords) {
                     $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                    ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
+                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
                     for ($i = 1; $i < count($keywords); $i++) {
                         $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
                             ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
@@ -756,7 +687,7 @@ class CollectionController extends Controller
                 });
             }
 
-            if (! empty($tags)) {
+            if (!empty($tags)) {
                 $digiverses = $digiverses->whereHas('tags', function (Builder $query) use ($tags) {
                     $query->whereIn('tags.id', $tags);
                 });
@@ -769,9 +700,9 @@ class CollectionController extends Controller
             }
 
             $digiverses = $digiverses
-            ->eagerLoadBaseRelations($user_id)
-            ->orderBy('collections.created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
+                ->eagerLoadBaseRelations($user_id)
+                ->orderBy('collections.created_at', 'desc')
+                ->paginate($limit, ['*'], 'page', $page);
 
             return $this->respondWithSuccess('Digiverses retrieved successfully', [
                 'digiverses' => CollectionResource::collection($digiverses),
@@ -817,8 +748,8 @@ class CollectionController extends Controller
         try {
             //make sure user owns content
             $collection = Collection::where('id', $id)->where('user_id', $request->user()->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
 
             if (is_null($collection)) {
                 return $this->respondBadRequest('You do not have permission to update this collection');
@@ -840,8 +771,8 @@ class CollectionController extends Controller
         try {
             //make sure user owns content
             $collection = Collection::where('id', $id)->where('user_id', $request->user()->id)
-            ->eagerLoadBaseRelations()
-            ->first();
+                ->eagerLoadBaseRelations()
+                ->first();
             if (is_null($collection)) {
                 return $this->respondBadRequest('You do not have permission to delete this collection');
             }
