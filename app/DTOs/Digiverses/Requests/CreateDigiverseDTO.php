@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Log;
  *      title="Create Digiverse",
  *      description="Create Digiverse payload",
  *      type="object",
- *      required={"username","password"},
- *      schema="Create Digiverse Request"
+ *      required={"title", "description", "price"},
+ *      schema="CreateDigiverseRequest"
  * )
  */
 class CreateDigiverseDTO extends DTOAbstract implements DTOInterface
@@ -91,7 +91,7 @@ class CreateDigiverseDTO extends DTOAbstract implements DTOInterface
     public $trailer_id;
 
     protected function configureValidatorRules(): array
-    {;
+    {
         return [
 
             'title' => ['required', 'string'],

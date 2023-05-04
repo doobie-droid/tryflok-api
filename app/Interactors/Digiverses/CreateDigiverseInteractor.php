@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Interactors\Auth;
+namespace App\Interactors\Digiverses;
 
 use App\Interactors\InteractorInterface;
 use App\DTOs\Digiverses\Requests\CreateDigiverseDTO;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 use Illuminate\Support\Str;
 
-class DigiverseInteractor implements InteractorInterface
+class CreateDigiverseInteractor implements InteractorInterface
 {
     public static function execute(DTOInterface $dto): mixed
     {
@@ -76,10 +76,6 @@ class DigiverseInteractor implements InteractorInterface
         $digiverse = Models\Collection::where('id', $digiverse->id)
             ->eagerLoadBaseRelations()
             ->first();
-
-
-
-
         return $digiverse;
     }
 }

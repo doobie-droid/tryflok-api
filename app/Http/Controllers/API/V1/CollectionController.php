@@ -14,19 +14,61 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use App\Interactors\Digiverses\CreateDigiverseInteractor;
+use App\DTOs\Digiverses\Requests\ShowDigiverseDTO;
+use App\Interactors\Digiverses\ShowDigiverseInteractor;
 
 class CollectionController extends Controller
 {
+    /**
+     * @OA\Post(
+     *      path="/digiverses/",
+     *      operationId="createDigiverse",
+     *      tags={"Digiverse"},
+     *      summary="Create Digiverse",
+     *      description="Creates a new digiverse",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/createDigiverseRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Digiverse has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function createDigiverse(Request $request)
     {
         try {
-
             $digiverseDTO = new CreateDigiverseDTO($request->all());
 
-
-            $digiverse = LoginInteractor::execute($digiverseDTO);
-
-
+            $digiverse = CreateDigiverseInteractor::execute($digiverseDTO);
 
             return $this->respondWithSuccess('Digiverse has been created successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
@@ -118,27 +160,51 @@ class CollectionController extends Controller
         }
     }
 
+    /**
+     * @OA\Get(
+     *      path="/digiverses/",
+     *      operationId="showDigiverse",
+     *      tags={"Digiverse"},
+     *      summary="Show Digiverse",
+     *      description="shows a single digiverse",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Digiverse has been retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function showDigiverse(Request $request, $id)
     {
         try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-            ]);
+            $showDigiverseDTO = new ShowDigiverseDTO(array_merge($request->all(), ['id' => $id]),);
+            $digiverse = ShowDigiverseInteractor::execute($showDigiverseDTO);
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $digiverse = Collection::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->first();
-            $digiverse->content_types_available = $digiverse->contentTypesAvailable($user_id);
             return $this->respondWithSuccess('Digiverse retrieved successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
             ]);
