@@ -26,7 +26,9 @@ use App\Interactors\Auth\LoginInteractor;
 
 class AuthController extends Controller
 {
-    /**
+   
+
+     /**
      * @OA\Post(
      *      path="/auth/login",
      *      operationId="loginUser",
@@ -74,7 +76,7 @@ class AuthController extends Controller
      *       )
      *     )
      */
-
+    
     public function login(Request $request)
     {   
         try {
