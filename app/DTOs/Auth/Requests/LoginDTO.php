@@ -1,10 +1,12 @@
 <?php
 
 namespace App\DTOs\Auth\Requests;
+
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
 use App\Rules\ExistsInAny;
 use App\Enums;
+use Illuminate\Support\Facades\Log;
 
 /**
  * @OA\Schema(
@@ -15,7 +17,8 @@ use App\Enums;
  *      schema="LoginRequest"
  * )
  */
-class LoginDTO extends DTOAbstract implements DTOInterface {
+class LoginDTO extends DTOAbstract implements DTOInterface
+{
     /**
      * username or email of user
      * @var string
@@ -46,12 +49,12 @@ class LoginDTO extends DTOAbstract implements DTOInterface {
 
     protected function configureValidatorRules(): array
     {
-        $token_providers = join(",", Enums\NotificationTokenProvider::values());
+        $token_providers = join(",", Enums\NotificationTokenProvider::getValues());
         return [
             'username' => ['required', 'string', new ExistsInAny('users', ['username', 'email'])],
             'password' => ['required', 'string'],
-            'notification_token_provider' => ['sometimes', 'required_with:notification_token','string', "in:{$token_providers}"],
-            'notification_token' => ['sometimes', 'required_with:notification_token_provider','string'],
+            'notification_token_provider' => ['sometimes', 'required_with:notification_token', 'string', "in:{$token_providers}"],
+            'notification_token' => ['sometimes', 'required_with:notification_token_provider', 'string'],
         ];
     }
 

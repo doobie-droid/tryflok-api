@@ -27,6 +27,7 @@
         "php-ffmpeg/php-ffmpeg": "^0.18.0",
         "pragmarx/countries": "^0.7.2",
         "predis/predis": "^1.1",
+        "spatie/enum": "2.3.8",
         "spatie/laravel-backup": "^6.16",
         "spatie/laravel-permission": "^4.0",
         "stripe/stripe-php": "^7.83",

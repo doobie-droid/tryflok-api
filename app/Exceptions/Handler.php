@@ -4,9 +4,14 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use App\Utils\RestResponse;
 
 class Handler extends ExceptionHandler
 {
+    use RestResponse;
     /**
      * A list of the exception types that are not reported.
      *
