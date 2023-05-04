@@ -34,8 +34,7 @@ class ExistsInAny implements Rule
     public function passes($attribute, $value)
     {
         $model = $this->getModelByTablename($this->tableName);
-       
-        $record = $model->where($this->columns[0], $value)->orWhere($this->columns[1], $value)->first();
+    
 
         foreach ($this->columns as $column) {
             $record = $model->where($column, $value)->first();
