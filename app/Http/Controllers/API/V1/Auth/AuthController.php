@@ -94,7 +94,7 @@ class AuthController extends Controller
             Log::info('this tha user');
             Log::info($user);
             return $this->respondWithSuccess('Login successful', [
-                'user' => new UserWithSensitiveResource($user),
+                'user' => new UserResourceWithSensitive($user),
                 'token' => JWTAuth::fromUser(Auth::user()),
             ]);
         }catch (\Exception $exception) {
