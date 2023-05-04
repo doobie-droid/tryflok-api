@@ -39,6 +39,22 @@ class Handler extends ExceptionHandler
      */
     public function register()
     {
+        $this->renderable(function (\Tymon\JWTAuth\Exceptions\TokenExpiredException $e, $request) {
+            return response()->json([
+                'status' => false,
+                'status_code' => 401,
+                'message' => 'The Token has expired',
+            ], 401);
+        });
+
+        $this->renderable(function (\Tymon\JWTAuth\Exceptions\TokenInvalidException $e, $request) {
+            return response()->json([
+                'status' => false,
+                'status_code' => 401,
+                'message' => 'The Token is invalid',
+            ], 401);
+        });
+        
         $this->reportable(function (Throwable $e) {
             DB::rollBack();
             Log::error($e);

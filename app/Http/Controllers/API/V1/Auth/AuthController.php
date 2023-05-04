@@ -79,7 +79,6 @@ class AuthController extends Controller
     
     public function login(Request $request)
     {   
-        try {
             $loginDTO = new LoginDTO($request->all());
             if (! (
                     Auth::attempt(['email' => $loginDTO->username, 'password' => $loginDTO->password]) || 
@@ -97,10 +96,6 @@ class AuthController extends Controller
                 'user' => new UserResourceWithSensitive($user),
                 'token' => JWTAuth::fromUser(Auth::user()),
             ]);
-        }catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
 
     public function register(Request $request)

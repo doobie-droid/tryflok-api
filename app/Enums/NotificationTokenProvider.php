@@ -2,17 +2,12 @@
 
 namespace App\Enums;
 
-use Spatie\Enum\Enum;
-/**
- * @method static self firebase()
- *
- * @method static bool isFirebase(int|string $value = null)
- */
-class NotificationTokenProvider extends Enum
+enum NotificationTokenProvider: string implements EnumInterface
 {
-    
-     const MAP_VALUE = [
-        'firebase' => 'firebase',
-    ];
-    
+    case Firebase = 'firebase';
+
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 }

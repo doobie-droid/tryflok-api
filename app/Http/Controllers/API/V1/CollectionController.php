@@ -69,7 +69,6 @@ class CollectionController extends Controller
      */
     public function createDigiverse(Request $request)
     {
-        try {
             $digiverseDTO = new CreateDigiverseDTO($request->all());
 
             $digiverse = CreateDigiverseInteractor::execute($digiverseDTO);
@@ -77,10 +76,6 @@ class CollectionController extends Controller
             return $this->respondWithSuccess('Digiverse has been created successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
 
     /**
@@ -128,7 +123,6 @@ class CollectionController extends Controller
      */
     public function createCollection(Request $request)
     {
-        try {
             $collectionDTO = new CreateCollectionDTO($request->all());
 
             $collection = CreateCollectionInteractor::execute($collectionDTO);            
@@ -136,10 +130,6 @@ class CollectionController extends Controller
             return $this->respondWithSuccess('Collection has been created successfully.', [
                 'collection' => new CollectionResource($collection),
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
 
     /**
@@ -184,17 +174,12 @@ class CollectionController extends Controller
 
     public function showDigiverse(Request $request, $id)
     {
-        try {
             $showDigiverseDTO = new ShowDigiverseDTO(array_merge($request->all(), ['id' => $id]),);
             $digiverse = ShowDigiverseInteractor::execute($showDigiverseDTO);
 
             return $this->respondWithSuccess('Digiverse retrieved successfully.', [
                 'digiverse' => new CollectionResource($digiverse),
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
 
     public function getCollection(Request $request, $id)
@@ -273,8 +258,6 @@ class CollectionController extends Controller
     
     public function updateDigiverse(Request $request, $id)
     {
-        try {
-            Log::error($request);
             // $digiverseDTO = new UpdateDigiverseDTO($request->all());
 
             // $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO);            
@@ -282,10 +265,6 @@ class CollectionController extends Controller
             // return $this->respondWithSuccess('Digiverse updated successfully.', [
             //     'digiverse' => new CollectionResource($digiverse),
             // ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }   
 
     public function addOrRemoveContent(Request $request, $id)
