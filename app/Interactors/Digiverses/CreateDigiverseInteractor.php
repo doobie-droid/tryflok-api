@@ -40,42 +40,59 @@ class CreateDigiverseInteractor implements InteractorInterface
         if (!is_null($dto->max_subscribers)) {
             $digiverse->max_subscribers = $dto->max_subscribers;
             $digiverse->save();
-        }
+        }        
 
+        self::addPrices($digiverse, $dto->price_amount, $dto->price_interval, $dto->price_interval_amount);
+        self::addTags($digiverse, $dto->tags);
+        self::addCover($digiverse, $dto->cover_asset_id);
+        self::addTrailer($digiverse, $dto->trailer_id);
+        self::addBenefactors($digiverse, $user->id);
+        return $digiverse;
+    }
+
+    private static function addCover($digiverse, $cover_asset_id)
+    {
+        $digiverse->cover()->attach($cover_asset_id, [
+            'id' => Str::uuid(),
+            'purpose' => 'cover',
+        ]);
+    }
+
+    private static function addPrices($digiverse, $price_amount, $price_interval, $price_interval_amount)
+    {
+        $digiverse->prices()->create([
+            'amount' => $price_amount,
+            'interval' => $price_interval,
+            'interval_amount' => $price_interval_amount,
+        ]);
+    }
+
+    public static function addBenefactors($digiverse, $user_id)
+    {
         $digiverse->benefactors()->create([
-            'user_id' => $user->id,
+            'user_id' => $user_id,
             'share' => 100,
         ]);
+    }
 
-        $digiverse->prices()->create([
-            'amount' => $dto->price_amount,
-            'interval' => $dto->price_interval,
-            'interval_amount' => $dto->price_interval_amount,
-        ]);
-
-        if (isset($dto->tags) && is_array($dto->tags)) {
-            foreach ($dto->tags as $tag_id) {
+    private static function addTags($digiverse, $tags) 
+    {
+        if (isset($tags) && is_array($tags)) {
+            foreach ($tags as $tag_id) {
                 $digiverse->tags()->attach($tag_id, [
                     'id' => Str::uuid(),
                 ]);
             }
         }
+    }
 
-        $digiverse->cover()->attach($dto->cover_asset_id, [
-            'id' => Str::uuid(),
-            'purpose' => 'cover',
-        ]);
-
-        if (isset($dto->trailer_id)) {
-            $digiverse->cover()->attach($dto->trailer_id, [
+    private static function addTrailer($digiverse, $trailer_id)
+    {
+        if (isset($trailer_id)) {
+            $digiverse->cover()->attach($trailer_id, [
                 'id' => Str::uuid(),
                 'purpose' => 'trailer',
             ]);
         }
-
-        $digiverse = Models\Collection::where('id', $digiverse->id)
-            ->eagerLoadBaseRelations()
-            ->first();
-        return $digiverse;
     }
 }

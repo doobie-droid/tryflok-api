@@ -16,22 +16,21 @@ class UpdateDigiverseInteractor implements InteractorInterface
     public static function execute(DTOInterface $dto): mixed
     {
         if (!($dto instanceof UpdateDigiverseDTO)) {
-            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', CreateDigiverseDTO::class, get_class($dto)));
+            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', UpdateDigiverseDTO::class, get_class($dto)));
         }
-
-        $user = Auth::user();
-
-        $digiverse = Models\Collection::where('id', $dto->id)
-            ->eagerLoadBaseRelations()
-            ->first();
-        $digiverse->fill($dto->only('title', 'description', 'is_available', 'max_subscribers'));
-        $digiverse->save();
+        
+        $dto->digiverse->title = $dto->title;
+        $dto->digiverse->description = $dto->description;
+        $dto->digiverse->is_available = $dto->is_available;
+        $dto->digiverse->max_subscribers = $dto->max_subscribers;
+        // $dto->digiverse->fill($dto->only('title', 'description', 'is_available', 'max_subscribers'));
+        $dto->digiverse->save();
 
         if (isset($dto->price) && array_key_exists('id', $dto->price)) {
             $price = $digiverse->prices()->where('id', $dto->price['id'])->first();
 
             if (array_key_exists('amount', $dto->price) && !is_null($dto->price['amount'])) {
-                $price->amount = $requdtoest->price['amount'];
+                $price->amount = $dto->price['amount'];
             }
 
             if (array_key_exists('interval', $dto->price) && !is_null($dto->price['interval'])) {

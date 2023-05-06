@@ -20,6 +20,13 @@ use Illuminate\Support\Facades\Log;
  */
 class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
 {
+     /**
+     *digiverse
+     * @var string
+     * @OA\Property()
+     */
+    public $digiverse;
+
     /**
      *title of digiverse
      * @var string
@@ -40,6 +47,13 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
      * @OA\Property()
      */
     public $cover_asset_id;
+
+     /**
+     * whether the content is available
+     * @var string
+     * @OA\Property()
+     */
+    public $is_available;
 
     /**
      * price amount
@@ -100,7 +114,6 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
     protected function configureValidatorRules(): array
     {
         return [
-            'id' => ['required', 'string', 'exists:collections,id'],
             'title' => ['sometimes', 'string'],
             'description' => ['sometimes', 'string'],
             'cover.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('image')],
@@ -113,6 +126,7 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
             'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
             'tags.*.action' => ['required', 'string', 'in:add,remove'],
             'max_subscribers' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'is_available' => ['sometimes', 'integer', 'min:0', 'max:1'],
         ];
     }
 
@@ -123,6 +137,7 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
 
     protected function map(array $data): bool
     {
+        $this->digiverse = $data['digiverse'] ?? null;
         $this->title = $data['title'] ?? null;
         $this->description = $data['description'] ?? null;
         $this->cover_asset_id = $data['cover']['asset_id'] ?? null;
@@ -134,6 +149,7 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
         $this->tag_id = $data['tags']['id'] ?? null;
         $this->tag_action = $data['tags']['action'] ?? null;
         $this->max_subscribers = $data['max_subscribers'] ?? null;
+        $this->is_available = $data['is_available'] ?? null;
         return true;
     }
 }

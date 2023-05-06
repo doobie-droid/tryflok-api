@@ -14,16 +14,10 @@ class CreateCollectionInteractor implements InteractorInterface
 {
     public static function execute(DTOInterface $dto): mixed
     {
+        if (!($dto instanceof CreateCollectionDTO)) {
+            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', CreateCollectionDTO::class, get_class($dto)));
+        }
         $user = Auth::user();
-        $digiverse = Models\Collection::where('id', $dto->digiverse_id)->where('type', 'digiverse')->first();
-        if (is_null($digiverse)) {
-            return $this->respondBadRequest("The collection with ID {$dto->digiverse_id} is not a digiverse");
-        }
-
-        if ($digiverse->user_id !== $user->id) {
-            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-        }
-
         $collection = Models\Collection::create([
             'title' => $dto->title,
             'description' => $dto->description,
@@ -36,7 +30,7 @@ class CreateCollectionInteractor implements InteractorInterface
             'is_challenge' => 0,
         ]);
 
-        $digiverse->childCollections()->attach($collection->id, [
+        $dto->digiverse->childCollections()->attach($collection->id, [
             'id' => Str::uuid(),
         ]);
 
@@ -64,9 +58,6 @@ class CreateCollectionInteractor implements InteractorInterface
             'purpose' => 'cover',
         ]);
 
-        $collection = Models\Collection::where('id', $collection->id)
-            ->eagerLoadBaseRelations()
-            ->first();
         return $collection;
     }
 }

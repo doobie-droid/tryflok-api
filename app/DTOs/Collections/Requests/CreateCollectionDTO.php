@@ -27,6 +27,13 @@ class CreateCollectionDTO extends DTOAbstract implements DTOInterface
     public $digiverse_id;
 
     /**
+     *digiverse
+     * @var string
+     * @OA\Property()
+     */
+    public $digiverse;
+
+    /**
      *title of collection
      * @var string
      * @OA\Property()
@@ -88,6 +95,7 @@ class CreateCollectionDTO extends DTOAbstract implements DTOInterface
         $this->cover_asset_id = $data['cover']['asset_id'] ?? null;
         $this->price_amount = $data['price']['amount'] ?? null;
         $this->tags = $data['tags'] ?? null;
+        $this->digiverse = $data['digiverse'] ?? null;
         return true;
     }
 }

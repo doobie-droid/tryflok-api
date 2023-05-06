@@ -47,75 +47,163 @@ use App\Http\Resources\ExternalCommunityResource;
 
 class UserController extends Controller
 {
-    public function listUsers(Request $request)
+    // public function listUsers(Request $request)
+    // {
+    //     try {
+    //         $page = $request->query('page', 1);
+    //         $limit = $request->query('limit', 10);
+    //         $keyword = urldecode($request->query('keyword', ''));
+    //         $keywords = explode(' ', $keyword);
+    //         $keywords = array_diff($keywords, ['']);
+
+    //         $max_items_count = Constants::MAX_ITEMS_LIMIT;
+    //         $validator = Validator::make([
+    //             'page' => $page,
+    //             'limit' => $limit,
+    //             'keyword' => $keyword,
+    //         ], [
+    //             'page' => ['required', 'integer', 'min:1'],
+    //             'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
+    //             'keyword' => ['sometimes', 'string', 'max:200'],
+    //         ]);
+
+    //         if ($validator->fails()) {
+    //             return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+    //         }
+
+    //         $users = User::whereHas('roles', function (Builder $query) {
+    //             $query->where('name', Roles::USER);
+    //         });
+
+    //         if (! empty($keywords)) {
+    //             $users = $users->where(function ($query) use ($keywords) {
+    //                 $query->where('name', 'LIKE', "%{$keywords[0]}%")
+    //                 ->orWhere('username', 'LIKE', "%{$keywords[0]}%");
+    //                 for ($i = 1; $i < count($keywords); $i++) {
+    //                     $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
+    //                         ->orWhere('username', 'LIKE', "%{$keywords[$i]}%");
+    //                 }
+    //             });
+    //         }
+
+    //         if ($request->user() == null || $request->user()->id == null) {
+    //             $user_id = '';
+    //         } else {
+    //             $user_id = $request->user()->id;
+    //         }
+
+    //         $users = $users->with('roles', 'profile_picture')
+    //         ->with([
+    //             'followers' => function ($query) use ($user_id) {
+    //                 $query->where('users.id', $user_id);
+    //             },
+    //             'following' => function ($query) use ($user_id) {
+    //                 $query->where('users.id', $user_id);
+    //             },
+    //         ])
+    //         ->withCount('followers', 'following')
+    //         ->withCount('digiversesCreated')
+    //         ->orderBy('created_at', 'asc')
+    //         ->paginate($limit, ['*'], 'page', $page);
+
+    //         return $this->respondWithSuccess('Users retrieved successfully', [
+    //             'users' => UserResource::collection($users),
+    //             'current_page' => (int) $users->currentPage(),
+    //             'items_per_page' => (int) $users->perPage(),
+    //             'total' => (int) $users->total(),
+    //         ]);
+    //     } catch (\Exception $exception) {
+    //         Log::error($exception);
+    //         return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+    //     }
+    // }
+
+    /**
+     * @OA\Get(
+     *      path="/users",
+     *      operationId="listUsers",
+     *      tags={"Users"},
+     *      summary="List all User",
+     *      description="Lists users",
+     *      @OA\Parameter(name="query", in="query", @OA\Schema(ref="#/components/schemas/ListUsersQuery")),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Users retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="users",
+     *                           type="array",
+     *                           @OA\Items(ref="#/components/schemas/User")
+     *                         ),
+     *                         @OA\Property(
+     *                           property="current_page",
+     *                           type="integer",
+     *                           description="current page"
+     *                         ),
+     *                         @OA\Property(
+     *                           property="items_per_page",
+     *                           type="integer",
+     *                           description="items per page"
+     *                         ),
+     *                         @OA\Property(
+     *                           property="total",
+     *                           type="integer",
+     *                           description="total items available"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+    public function listUsers(Request $request) 
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
-
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-            ], [
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $users = User::whereHas('roles', function (Builder $query) {
-                $query->where('name', Roles::USER);
-            });
-
-            if (! empty($keywords)) {
-                $users = $users->where(function ($query) use ($keywords) {
-                    $query->where('name', 'LIKE', "%{$keywords[0]}%")
-                    ->orWhere('username', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('username', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $users = $users->with('roles', 'profile_picture')
-            ->with([
-                'followers' => function ($query) use ($user_id) {
-                    $query->where('users.id', $user_id);
-                },
-                'following' => function ($query) use ($user_id) {
-                    $query->where('users.id', $user_id);
-                },
-            ])
-            ->withCount('followers', 'following')
-            ->withCount('digiversesCreated')
-            ->orderBy('created_at', 'asc')
-            ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Users retrieved successfully', [
-                'users' => UserResource::collection($users),
-                'current_page' => (int) $users->currentPage(),
-                'items_per_page' => (int) $users->perPage(),
-                'total' => (int) $users->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+        
+        $listUsersDTO = new DTOs\Users\Requests\ListUsersRequestDTO($request->only([
+            'page',
+            'page_limit',
+            'search',
+        ]));
+
+        $queryUserDTO = new DTOs\Users\Queries\UserQueryDTO([
+            'search' => $listUsersDTO->search,
+        ]); 
+
+        $users = Queries\Users\UserQuery::execute($queryUserDTO);
+
+        $users = $users
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy('users.name', 'asc')
+            ->paginate($listUsersDTO->page_limit, ['*'], 'page', $listUsersDTO->page);
+
+        return $this->respondWithSuccess('Users retrieved successfully', [
+            'users' => Resources\UserResource::collection($users),
+            'current_page' => (int) $users->currentPage(),
+            'items_per_page' => (int) $users->perPage(),
+            'total' => (int) $users->total(),
+        ]);
     }
 
     public function showUser(Request $request, $id)

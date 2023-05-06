@@ -21,6 +21,10 @@ use App\DTOs\Digiverses\Requests\UpdateDigiverseDTO;
 use App\Interactors\Digiverses\UpdateDigiverseInteractor;
 use App\DTOs\Collections\Requests\CreateCollectionDTO;
 use App\Interactors\Collections\CreateCollectionInteractor;
+use App\Interactors\Collections\AddOrRemoveContentInteractor;
+use App\DTOs\Collections\Requests\AddOrRemoveContentDTO;
+use App\Interactors\Collections\UpdateCollectionInteractor;
+use App\DTOs\Collections\Requests\UpdateCollectionDTO;
 
 class CollectionController extends Controller
 {
@@ -69,13 +73,15 @@ class CollectionController extends Controller
      */
     public function createDigiverse(Request $request)
     {
-            $digiverseDTO = new CreateDigiverseDTO($request->all());
+        $digiverseDTO = new CreateDigiverseDTO($request->all());
 
-            $digiverse = CreateDigiverseInteractor::execute($digiverseDTO);
+        $digiverse = CreateDigiverseInteractor::execute($digiverseDTO);
 
-            return $this->respondWithSuccess('Digiverse has been created successfully.', [
-                'digiverse' => new CollectionResource($digiverse),
-            ]);
+        $digiverse = Collection::where('id', $digiverse->id)->eagerLoadBaseRelations()->first();
+
+        return $this->respondWithSuccess('Digiverse has been created successfully.', [
+            'digiverse' => new CollectionResource($digiverse),
+        ]);
     }
 
     /**
@@ -123,13 +129,22 @@ class CollectionController extends Controller
      */
     public function createCollection(Request $request)
     {
-            $collectionDTO = new CreateCollectionDTO($request->all());
+        $user = $request->user();
+        $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
+        }
 
-            $collection = CreateCollectionInteractor::execute($collectionDTO);            
+        if ($digiverse->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
+        }
+        $collectionDTO = new CreateCollectionDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
+        $collection = CreateCollectionInteractor::execute($collectionDTO); 
+        $collection = Collection::where('id', $collection->id)->eagerLoadBaseRelations()->first();           
 
-            return $this->respondWithSuccess('Collection has been created successfully.', [
-                'collection' => new CollectionResource($collection),
-            ]);
+        return $this->respondWithSuccess('Collection has been created successfully.', [
+            'collection' => new CollectionResource($collection),
+        ]);
     }
 
     /**
@@ -174,42 +189,75 @@ class CollectionController extends Controller
 
     public function showDigiverse(Request $request, $id)
     {
-            $showDigiverseDTO = new ShowDigiverseDTO(array_merge($request->all(), ['id' => $id]),);
-            $digiverse = ShowDigiverseInteractor::execute($showDigiverseDTO);
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
 
-            return $this->respondWithSuccess('Digiverse retrieved successfully.', [
-                'digiverse' => new CollectionResource($digiverse),
-            ]);
+        $digiverse = Collection::where('id', $id)->eagerLoadBaseRelations($user_id)->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest('Digiverse was not found');
+        }
+        $digiverse->content_types_available = $digiverse->contentTypesAvailable($user_id);
+        return $this->respondWithSuccess('Digiverse retrieved successfully.', [
+            'digiverse' => new CollectionResource($digiverse),
+        ]);
     }
 
+    /**
+     * @OA\Get(
+     *      path="/collections/",
+     *      operationId="showCollection",
+     *      tags={"Collection"},
+     *      summary="Show Collection",
+     *      description="shows a single collection",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection has been retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function getCollection(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $collection = Collection::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->first();
-            $collection->content_types_available = $collection->contentTypesAvailable($user_id);
-            return $this->respondWithSuccess('Collection retrieved successfully.', [
-                'collection' => new CollectionResource($collection),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+
+        $collection = Collection::where('id', $id)->eagerLoadBaseRelations($user_id)->first();
+        if (is_null($collection)) {
+            return $this->respondBadRequest('Collection was not found');
+        }
+        $collection->content_types_available = $collection->contentTypesAvailable($user_id);
+        return $this->respondWithSuccess('Collection retrieved successfully.', [
+            'collection' => new CollectionResource($collection),
+        ]);
     }
 
     /**
@@ -257,134 +305,150 @@ class CollectionController extends Controller
      */
     
     public function updateDigiverse(Request $request, $id)
-    {
-            // $digiverseDTO = new UpdateDigiverseDTO($request->all());
+    {   
+        // Log::info($request->title);
+        // $user = $request->user();
+        // Log::error($request->title);
+        // $digiverse = Collection::where('id', $id)->where('type', 'digiverse')->first();
+        // if (is_null($digiverse)) {
+        //     return $this->respondBadRequest("Digiverse not found");
+        // }
 
-            // $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO);            
+        // if ($digiverse->user_id !== $user->id) {
+        //     return $this->respondBadRequest('You cannot update to this digiverse because you do not own it');
+        // }
 
-            // return $this->respondWithSuccess('Digiverse updated successfully.', [
-            //     'digiverse' => new CollectionResource($digiverse),
-            // ]);
+        // $digiverseDTO = new UpdateDigiverseDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
+
+        // $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO); 
+        // $digiverse = Collection::where('id', $digiverse->id)->where('type', 'digiverse')->eagerLoadBaseRelations()->first();           
+
+        // return $this->respondWithSuccess('Digiverse updated successfully.', [
+        //     'digiverse' => new CollectionResource($digiverse),
+        // ]);
     }   
+
+    /**
+     * @OA\Patch(
+     *      path="/collections/",
+     *      operationId="addOrRemoveContents",
+     *      tags={"Collection"},
+     *      summary="Add or Remove Content",
+     *      description="Adds or Removes a content to/from a collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/addOrRemoveContentRequest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection contents updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function addOrRemoveContent(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-                'contents' => ['required'],
-                'contents.*.id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'contents.*.action' => ['required', 'string', 'in:add,remove'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $user_id = $request->user()->id;
-            $collection = Collection::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->first();
-
-            if (!is_null($request->contents) && is_array($request->contents)) {
-                foreach ($request->contents as $contentData) {
-                    if ($contentData['action'] === 'add') {
-                        $collection->contents()
-                            ->syncWithoutDetaching([
-                                $contentData['id'] => [
-                                    'id' => Str::uuid(),
-                                ],
-                            ]);
-                    }
-
-                    if ($contentData['action'] === 'remove') {
-                        $collection->contents()->detach($contentData['id']);
-                    }
-                }
-            }
-
-            $collection->content_types_available = $collection->contentTypesAvailable($user_id);
-            return $this->respondWithSuccess('Collection contents updated successfully.', [
-                'collection' => new CollectionResource($collection),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = $request->user()->id;
+        $collection = Collection::where('id', $id)->eagerLoadBaseRelations($user_id)->first();
+        if (is_null($collection)) {
+            return $this->respondBadRequest('Collection was not found');
         }
+
+        $collectionDTO = new AddOrRemoveContentDTO(array_merge($request->all(), ['collection' => $collection]));
+
+        $collection = AddOrRemoveContentInteractor::execute($collectionDTO);
+
+        return $this->respondWithSuccess('Collection contents updated successfully.', [
+            'collection' => new CollectionResource($collection),
+        ]);
     }
+   
+    /**
+     * @OA\Patch(
+     *      path="/collections/",
+     *      operationId="updateCollection",
+     *      tags={"Collection"},
+     *      summary="Update a collection",
+     *      description="Updates a collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/updateCollection")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function updateCollection(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-                'title' => ['sometimes', 'nullable', 'string'],
-                'description' => ['sometimes', 'nullable', 'string'],
-                'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'is_available' => ['sometimes', 'integer', 'min:0', 'max:1'],
-                'price' => ['sometimes', 'nullable'],
-                'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:1000'],
-                'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'tags.*.action' => ['required', 'string', 'in:add,remove'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $user = $request->user();
-            $collection = Collection::where('id', $id)
-                ->eagerLoadBaseRelations()
-                ->first();
-            $collection->fill($request->only('title', 'description', 'is_available'));
-            $collection->save();
-
-            if (isset($request->price) && array_key_exists('id', $request->price)) {
-                $price = $collection->prices()->first();
-
-                if (array_key_exists('amount', $request->price) && !is_null($request->price['amount'])) {
-                    $price->amount = $request->price['amount'];
-                }
-                $price->save();
-            }
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
-                $oldCover = $collection->cover()->first();
-                if (!is_null($oldCover)) {
-                    $collection->cover()->detach($oldCover->id);
-                    $oldCover->delete();
-                }
-
-                $collection->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag) {
-                    switch ($tag['action']) {
-                        case 'add':
-                            $collection->tags()->syncWithoutDetaching([
-                                $tag['id'] => [
-                                    'id' => Str::uuid(),
-                                ],
-                            ]);
-                            break;
-                        case 'remove':
-                            $collection->tags()->detach($tag['id']);
-                            break;
-                    }
-                }
-            }
-
-            return $this->respondWithSuccess('Collection updated successfully.', [
-                'collection' => new CollectionResource($collection),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = $request->user()->id;
+        $collection = Collection::where('id', $id)->eagerLoadBaseRelations($user_id)->first();
+        if (is_null($collection)) {
+            return $this->respondBadRequest('Collection was not found');
         }
+
+        $collectionDTO = new UpdateCollectionDTO(array_merge($request->all(), ['collection' => $collection]));
+
+        $collection = UpdateCollectionInteractor::execute($collectionDTO);
+
+        $collection = Collection::where('id', $collection->id)->eagerLoadBaseRelations($user_id)->first();
+
+        return $this->respondWithSuccess('Collection updated successfully.', [
+            'collection' => new CollectionResource($collection),
+        ]);
     }
 
     public function listDigiverses(Request $request)
