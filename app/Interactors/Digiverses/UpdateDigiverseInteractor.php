@@ -19,59 +19,29 @@ class UpdateDigiverseInteractor implements InteractorInterface
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', UpdateDigiverseDTO::class, get_class($dto)));
         }
         
-        $dto->digiverse->title = $dto->title;
-        $dto->digiverse->description = $dto->description;
-        $dto->digiverse->is_available = $dto->is_available;
-        $dto->digiverse->max_subscribers = $dto->max_subscribers;
-        // $dto->digiverse->fill($dto->only('title', 'description', 'is_available', 'max_subscribers'));
-        $dto->digiverse->save();
+        $data = remove_null([
+            'title' => $dto->title,
+            'description' => $dto->description,
+            'is_available' => $dto->is_available,
+            'max_subscribers' => $dto->max_subscribers
+        ]);
+       
+        $digiverse = $dto->digiverse;
+        $digiverse->fill($data);
+        $digiverse->save();
 
-        if (isset($dto->price) && array_key_exists('id', $dto->price)) {
-            $price = $digiverse->prices()->where('id', $dto->price['id'])->first();
+        self::updateTags($digiverse, $dto->tags);
+        self::updateCover($digiverse, $dto->cover);
+        self::updatePrice($digiverse, $dto->price);
+        self::updateTrailer($digiverse, $dto->trailer);
 
-            if (array_key_exists('amount', $dto->price) && !is_null($dto->price['amount'])) {
-                $price->amount = $dto->price['amount'];
-            }
+        return $digiverse;
+    }
 
-            if (array_key_exists('interval', $dto->price) && !is_null($dto->price['interval'])) {
-                $price->interval = $dto->price['interval'];
-            }
-
-            if (array_key_exists('interval_amount', $dto->price) && !is_null($dto->price['interval_amount'])) {
-                $price->interval_amount = $dto->price['interval_amount'];
-            }
-
-            $price->save();
-        }
-
-        if (!is_null($dto->cover) && array_key_exists('asset_id', $dto->cover) && !is_null($dto->cover['asset_id']) && $dto->cover['asset_id'] != '') {
-            $oldCover = $digiverse->cover()->first();
-            if (!is_null($oldCover)) {
-                $digiverse->cover()->detach($oldCover->id);
-                $oldCover->delete();
-            }
-
-            $digiverse->cover()->attach($dto->cover['asset_id'], [
-                'id' => Str::uuid(),
-                'purpose' => 'cover',
-            ]);
-        }
-
-        if (!is_null($dto->trailer) && array_key_exists('asset_id', $dto->trailer) && !is_null($dto->trailer['asset_id']) && $dto->trailer['asset_id'] != '') {
-            $oldTrailer = $digiverse->trailerVideo()->first();
-            if (!is_null($oldTrailer)) {
-                $digiverse->trailerVideo()->detach($oldTrailer->id);
-                $oldTrailer->delete();
-            }
-
-            $digiverse->trailerVideo()->attach($dto->trailer['asset_id'], [
-                'id' => Str::uuid(),
-                'purpose' => 'trailer',
-            ]);
-        }
-
-        if (isset($dto->tags) && is_array($dto->tags)) {
-            foreach ($dto->tags as $tag) {
+    private static function updateTags($digiverse, $tags)
+    {
+        if (isset($tags) && is_array($tags)) {
+            foreach ($tags as $tag) {
                 switch ($tag['action']) {
                     case 'add':
                         $digiverse->tags()->syncWithoutDetaching([
@@ -86,6 +56,59 @@ class UpdateDigiverseInteractor implements InteractorInterface
                 }
             }
         }
-        return $digiverse;
+    }
+
+    private static function updateTrailer($digiverse, $trailer) 
+    {
+        if (!is_null($trailer) && array_key_exists('asset_id', $trailer) && !is_null($trailer['asset_id']) && $trailer['asset_id'] != '') {
+            $oldTrailer = $digiverse->trailerVideo()->first();
+            if (!is_null($oldTrailer)) {
+                $digiverse->trailerVideo()->detach($oldTrailer->id);
+                $oldTrailer->delete();
+            }
+
+            $digiverse->trailerVideo()->attach($trailer['asset_id'], [
+                'id' => Str::uuid(),
+                'purpose' => 'trailer',
+            ]);
+        }
+    }
+
+    private static function updateCover($digiverse, $cover) 
+    {
+        if (!is_null($cover) && array_key_exists('asset_id', $cover) && !is_null($cover['asset_id']) && $cover['asset_id'] != '') {
+            $oldCover = $digiverse->cover()->first();
+            if (!is_null($oldCover)) {
+                $digiverse->cover()->detach($oldCover->id);
+                $oldCover->delete();
+            }
+
+            $digiverse->cover()->attach($cover['asset_id'], [
+                'id' => Str::uuid(),
+                'purpose' => 'cover',
+            ]);
+        }
+        
+    }
+
+    private static function updatePrice($digiverse, $price)
+    {
+        if (isset($price) && array_key_exists('id', $price)) {
+            $price = $digiverse->prices()->where('id', $price['id'])->first();
+
+            if (array_key_exists('amount', $price) && !is_null($price['amount'])) {
+                $price->amount = $price['amount'];
+            }
+
+            if (array_key_exists('interval', $price) && !is_null($price['interval'])) {
+                $price->interval = $price['interval'];
+            }
+
+            if (array_key_exists('interval_amount', $price) && !is_null($price['interval_amount'])) {
+                $price->interval_amount = $price['interval_amount'];
+            }
+
+            $price->save();
+        }
     }
 }

@@ -22,8 +22,6 @@ class UpdateCollectionInteractor implements InteractorInterface
         $data = remove_null([
             'title' => $dto->title,
             'description' => $dto->description,
-            'is_available' => $dto->is_available,
-            'max_subscribers' => $dto->max_subscribers,
         ]);
        
         $collection = $dto->collection;

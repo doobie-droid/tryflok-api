@@ -67,7 +67,7 @@ class CreateDigiverseInteractor implements InteractorInterface
         ]);
     }
 
-    public static function addBenefactors($digiverse, $user_id)
+    private static function addBenefactors($digiverse, $user_id)
     {
         $digiverse->benefactors()->create([
             'user_id' => $user_id,

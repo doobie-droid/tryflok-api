@@ -34,30 +34,46 @@ class CreateCollectionInteractor implements InteractorInterface
             'id' => Str::uuid(),
         ]);
 
+        self::addPrices($collection, $dto->price_amount);
+        self::addTags($collection, $dto->tags);
+        self::addCover($collection, $dto->cover_asset_id);
+        self::addBenefactors($collection, $user->id); 
+        return $collection;
+    }
+
+    private static function addBenefactors($collection, $user_id)
+    {
         $collection->benefactors()->create([
-            'user_id' => $user->id,
+            'user_id' => $user_id,
             'share' => 100,
-        ]);
+        ]);  
+    }
 
-        $collection->prices()->create([
-            'amount' => $dto->price_amount,
-            'interval' => 'one-off',
-            'interval_amount' => 1,
+    private static function addCover($collection, $cover_asset_id)
+    {
+        $collection->cover()->attach($cover_asset_id, [
+            'id' => Str::uuid(),
+            'purpose' => 'cover',
         ]);
+    }
 
-        if (isset($dto->tags) && is_array($dto->tags)) {
-            foreach ($dto->tags as $tag_id) {
+    private static function addTags($collection, $tags) 
+    {
+        if (isset($tags) && is_array($tags)) {
+            foreach ($tags as $tag_id) {
                 $collection->tags()->attach($tag_id, [
                     'id' => Str::uuid(),
                 ]);
             }
         }
+    }
 
-        $collection->cover()->attach($dto->cover_asset_id, [
-            'id' => Str::uuid(),
-            'purpose' => 'cover',
+    private static function addPrices($collection, $price_amount) 
+    {
+        $collection->prices()->create([
+            'amount' => $price_amount,
+            'interval' => 'one-off',
+            'interval_amount' => 1,
         ]);
-
-        return $collection;
     }
 }
