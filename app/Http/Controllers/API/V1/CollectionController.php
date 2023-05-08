@@ -25,6 +25,10 @@ use App\Interactors\Collections\AddOrRemoveContentInteractor;
 use App\DTOs\Collections\Requests\AddOrRemoveContentDTO;
 use App\Interactors\Collections\UpdateCollectionInteractor;
 use App\DTOs\Collections\Requests\UpdateCollectionDTO;
+use App\DTOs\Digiverses\Requests\ListDigiverseDTO;
+use App\Queries\Digiverse\DigiverseQuery;
+use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
+use App\Queries\Digiverse\DigiverseCollectionQuery;
 
 class CollectionController extends Controller
 {
@@ -306,26 +310,23 @@ class CollectionController extends Controller
     
     public function updateDigiverse(Request $request, $id)
     {   
-        // Log::info($request->title);
-        // $user = $request->user();
-        // Log::error($request->title);
-        // $digiverse = Collection::where('id', $id)->where('type', 'digiverse')->first();
-        // if (is_null($digiverse)) {
-        //     return $this->respondBadRequest("Digiverse not found");
-        // }
+        $digiverse = Collection::where('id', $id)->where('type', 'digiverse')->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest("Digiverse not found");
+        }
 
-        // if ($digiverse->user_id !== $user->id) {
-        //     return $this->respondBadRequest('You cannot update to this digiverse because you do not own it');
-        // }
+        if ($digiverse->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot update to this digiverse because you do not own it');
+        }
 
-        // $digiverseDTO = new UpdateDigiverseDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
+        $digiverseDTO = new UpdateDigiverseDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
 
-        // $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO); 
-        // $digiverse = Collection::where('id', $digiverse->id)->where('type', 'digiverse')->eagerLoadBaseRelations()->first();           
+        $digiverse = UpdateDigiverseInteractor::execute($digiverseDTO); 
+        $digiverse = Collection::where('id', $digiverse->id)->where('type', 'digiverse')->eagerLoadBaseRelations()->first();           
 
-        // return $this->respondWithSuccess('Digiverse updated successfully.', [
-        //     'digiverse' => new CollectionResource($digiverse),
-        // ]);
+        return $this->respondWithSuccess('Digiverse updated successfully.', [
+            'digiverse' => new CollectionResource($digiverse),
+        ]);
     }   
 
     /**
@@ -432,6 +433,7 @@ class CollectionController extends Controller
      *       )
      *     )
      */
+
     public function updateCollection(Request $request, $id)
     {
         $user_id = $request->user()->id;
@@ -451,325 +453,395 @@ class CollectionController extends Controller
         ]);
     }
 
+    /**
+     * @OA\Get(
+     *      path="/collections/",
+     *      operationId="listDigiverses",
+     *      tags={"Collection"},
+     *      summary="List Digiverses",
+     *      description="List Digiverses",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/listDigiverses")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Digiverses retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function listDigiverses(Request $request)
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
-
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
-
-            $tags = $request->query('tags', '');
-            $tags = explode(',', urldecode($tags));
-            $tags = array_diff($tags, ['']);
-
-            $creators = $request->query('creators', '');
-            $creators = explode(',', urldecode($creators));
-            $creators = array_diff($creators, ['']);
-
-            $maxPrice = $request->query('max_price', -1);
-            $minPrice = $request->query('min_price', 0);
-
-            $orderBy = $request->query('order_by', 'created_at');
-            $orderDirection = $request->query('order_direction', 'asc');
-
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-                'tags' => $tags,
-                'creators' => $creators,
-                'max_price' => $maxPrice,
-                'min_price' => $minPrice,
-                'order_by' => $orderBy,
-                'order_direction' => $orderDirection,
-            ], [
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-                'max_price' => ['required', 'integer', 'min:-1'],
-                'min_price' => ['required', 'integer', 'min:0'],
-                'order_by' => ['required', 'string', 'in:created_at,price,views,reviews'],
-                'order_direction' => ['required', 'string', 'in:asc,desc'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $digiverses = Collection::where('type', 'digiverse')
-                ->where('is_available', 1)
-                ->where('approved_by_admin', 1)
-                ->where('is_adult', 0)
-                ->where('show_only_in_collections', 0)
-                ->whereHas('contents', function (Builder $query) {
-                    $query->where('is_available', 1)->where('approved_by_admin', 1)
-                        ->whereNull('archived_at')
-                        ->where(function ($query) {
-                            $query->whereNull('live_ended_at')->orWhereDate('live_ended_at', '>=', now()->subHours(12));
-                        });
-                });
-
-            if (!empty($keywords)) {
-                $digiverses = $digiverses->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if (!empty($tags)) {
-                $digiverses = $digiverses->whereHas('tags', function (Builder $query) use ($tags) {
-                    $query->whereIn('tags.id', $tags);
-                });
-            }
-
-            if (!empty($creators)) {
-                $digiverses = $digiverses->whereIn('user_id', $creators);
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $digiverses = $digiverses
-                ->eagerLoadBaseRelations($user_id)
-                ->orderBy('collections.created_at', 'desc')
-                ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Digiverses retrieved successfully', [
-                'digiverses' => CollectionResource::collection($digiverses),
-                'current_page' => (int) $digiverses->currentPage(),
-                'items_per_page' => (int) $digiverses->perPage(),
-                'total' => (int) $digiverses->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
+
+        $keyword = urldecode($request->query('keyword', ''));
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
+
+        $tags = $request->query('tags', '');
+        $tags = explode(',', urldecode($tags));
+        $tags = array_diff($tags, ['']);
+
+        $creators = $request->query('creators', '');
+        $creators = explode(',', urldecode($creators));
+        $creators = array_diff($creators, ['']);
+
+        $maxPrice = $request->query('max_price', -1);
+        $minPrice = $request->query('min_price', 0);
+
+        $orderBy = $request->query('order_by', 'created_at');
+        $orderDirection = $request->query('order_direction', 'asc');
+
+        $listDigiverseDTO = new ListDigiverseDTO([
+            'page' => $page,
+            'limit' => $limit,
+            'keyword' => $keyword,
+            'tags' => $tags,
+            'creators' => $creators,
+            'max_price' => $maxPrice,
+            'min_price' => $minPrice,
+            'order_by' => $orderBy,
+            'order_direction' => $orderDirection,
+        ]);  
+
+        $queryDigiverseDTO = new DigiverseQueryDTO([
+            'page' => $listDigiverseDTO->page,
+            'limit' => $listDigiverseDTO->limit,
+            'keyword' => $listDigiverseDTO->keyword,
+            'tags' => $listDigiverseDTO->tags,
+            'creators' => $listDigiverseDTO->creators,
+            'max_price' => $listDigiverseDTO->max_price,
+            'min_price' => $listDigiverseDTO->min_price,
+            'order_by' => $listDigiverseDTO->orderBy,
+            'order_direction' => $listDigiverseDTO->orderDirection,
+        ]);
+
+        $digiverses = DigiverseQuery::execute($queryDigiverseDTO);      
+            
+        $digiverses = $digiverses
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy('collections.created_at', 'desc')
+            ->paginate($listDigiverseDTO->limit, ['*'], 'page', $listDigiverseDTO->page);
+
+        return $this->respondWithSuccess('Digiverses retrieved successfully', [
+            'digiverses' => CollectionResource::collection($digiverses),
+            'current_page' => (int) $digiverses->currentPage(),
+            'items_per_page' => (int) $digiverses->perPage(),
+            'total' => (int) $digiverses->total(),
+        ]);
     }
+
+        /**
+     * @OA\Get(
+     *      path="/collections/",
+     *      operationId="listDigiverseCollections",
+     *      tags={"Digiverse"},
+     *      summary="List Digiverse Collections",
+     *      description="List Digiverse Collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/listDigiverseCollection")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collections retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listDigiverseCollections(Request $request, $digiverse_id)
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
-
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
-
-            $types = $request->query('types', '');
-            $types = explode(',', urldecode($types));
-            $types = array_diff($types, ['']);
-
-            $tags = $request->query('tags', '');
-            $tags = explode(',', urldecode($tags));
-            $tags = array_diff($tags, ['']);
-
-            $creators = $request->query('creators', '');
-            $creators = explode(',', urldecode($creators));
-            $creators = array_diff($creators, ['']);
-
-            $maxPrice = $request->query('max_price', -1);
-            $minPrice = $request->query('min_price', 0);
-
-            $orderBy = $request->query('order_by', 'created_at');
-            $orderDirection = $request->query('order_direction', 'desc');
-
-            $activeLiveContent = $request->query('active_live_content', 'false');
-
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'id' => $digiverse_id,
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-                'tags' => $tags,
-                'creators' => $creators,
-                'max_price' => $maxPrice,
-                'min_price' => $minPrice,
-                'order_by' => $orderBy,
-                'order_direction' => $orderDirection,
-                'type' => $types,
-            ], [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-                'max_price' => ['required', 'integer', 'min:-1'],
-                'min_price' => ['required', 'integer', 'min:0'],
-                'order_by' => ['required', 'string', 'in:created_at,price,views,reviews,scheduled_date'],
-                'order_direction' => ['required', 'string', 'in:asc,desc'],
-                'types' => ['sometimes'],
-                'type.*' => ['required', 'string'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            $digiverse = Collection::where('id', $digiverse_id)->first();
-            $collections = $digiverse->collections()->whereNull('archived_at');
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            if ($user_id !== $digiverse->user_id) {
-                $collections = $collections->where('is_available', 1)->where('approved_by_admin', 1);
-            }
-
-            if (!empty($keywords)) {
-                $collections = $collections->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if (!empty($types)) {
-                $collections = $collections->whereIn('type', $types);
-            }
-
-            if (!empty($tags)) {
-                $collections = $collections->whereHas('tags', function (Builder $query) use ($tags) {
-                    $query->whereIn('tags.id', $tags);
-                });
-            }
-
-            if (!empty($creators)) {
-                $collections = $collections->whereIn('user_id', $creators);
-            }
-
-            $collections = $collections
-                ->eagerLoadBaseRelations($user_id)
-                ->orderBy("collections.{$orderBy}", $orderDirection)
-                ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Collections retrieved successfully', [
-                'collections' => CollectionResource::collection($collections),
-                'current_page' => (int) $collections->currentPage(),
-                'items_per_page' => (int) $collections->perPage(),
-                'total' => (int) $collections->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+
+        $digiverse = Collection::where('id', $digiverse_id)->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest('Digiverse was not found');
+        }
+
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
+
+        $keyword = urldecode($request->query('keyword', ''));
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
+
+        $types = $request->query('types', '');
+        $types = explode(',', urldecode($types));
+        $types = array_diff($types, ['']);
+
+        $tags = $request->query('tags', '');
+        $tags = explode(',', urldecode($tags));
+        $tags = array_diff($tags, ['']);
+
+        $creators = $request->query('creators', '');
+        $creators = explode(',', urldecode($creators));
+        $creators = array_diff($creators, ['']);
+
+        $maxPrice = $request->query('max_price', -1);
+        $minPrice = $request->query('min_price', 0);
+
+        $orderBy = $request->query('order_by', 'created_at');
+        $orderDirection = $request->query('order_direction', 'desc');
+
+        $activeLiveContent = $request->query('active_live_content', 'false');
+
+        $listDigiverseDTO = new ListDigiverseDTO(array_merge($request->only([
+            'page' => $page,
+            'limit' => $limit,
+            'keyword' => $keyword,
+            'tags' => $tags,
+            'creators' => $creators,
+            'max_price' => $maxPrice,
+            'min_price' => $minPrice,
+            'order_by' => $orderBy,
+            'order_direction' => $orderDirection,
+            'types' => $types,
+        ]), 
+        ['digiverse' => $digiverse]));  
+
+        $queryDigiverseCollectionDTO = new DigiverseQueryDTO([
+            'page' => $listDigiverseDTO->page,
+            'limit' => $listDigiverseDTO->limit,
+            'keyword' => $listDigiverseDTO->keyword,
+            'tags' => $listDigiverseDTO->tags,
+            'creators' => $listDigiverseDTO->creators,
+            'max_price' => $listDigiverseDTO->max_price,
+            'min_price' => $listDigiverseDTO->min_price,
+            'order_by' => $listDigiverseDTO->orderBy,
+            'order_direction' => $listDigiverseDTO->orderDirection,
+            'types' => $listDigiverseDTO->types,
+            'digiverse' => $listDigiverseDTO->digiverse,
+            'user_id' => $user_id,
+        ]);
+
+        $digiverseCollections = DigiverseCollectionQuery::execute($queryDigiverseCollectionDTO);
+
+        $collections = $digiverseCollections
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy("collections.{$listDigiverseDTO->orderBy}", $listDigiverseDTO->orderDirection)
+            ->paginate($listDigiverseDTO->limit, ['*'], 'page', $listDigiverseDTO->page);
+
+        return $this->respondWithSuccess('Collections retrieved successfully', [
+            'collections' => CollectionResource::collection($collections),
+            'current_page' => (int) $collections->currentPage(),
+            'items_per_page' => (int) $collections->perPage(),
+            'total' => (int) $collections->total(),
+        ]);
     }
+
+            /**
+     * @OA\Get(
+     *      path="/digiverses/",
+     *      operationId="listUserCreeatedDigiverses",
+     *      tags={"Digiverse"},
+     *      summary="List User Created Digiverses",
+     *      description="List User Created Digiverses",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/list User Created Digiverses")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Digiverses retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listUserCreatedDigiverses(Request $request)
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
-
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
-
-            $tags = $request->query('tags', '');
-            $tags = explode(',', urldecode($tags));
-            $tags = array_diff($tags, ['']);
-
-            $maxPrice = $request->query('max_price', -1);
-            $minPrice = $request->query('min_price', 0);
-
-            $orderBy = $request->query('order_by', 'created_at');
-            $orderDirection = $request->query('order_direction', 'asc');
-
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-                'tags' => $tags,
-                'max_price' => $maxPrice,
-                'min_price' => $minPrice,
-                'order_by' => $orderBy,
-                'order_direction' => $orderDirection,
-            ], [
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-                'max_price' => ['required', 'integer', 'min:-1'],
-                'min_price' => ['required', 'integer', 'min:0'],
-                'order_by' => ['required', 'string', 'in:created_at,price,views,reviews'],
-                'order_direction' => ['required', 'string', 'in:asc,desc'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $digiverses = Collection::where('type', 'digiverse')->where('user_id', $request->user()->id);
-
-            if (!empty($keywords)) {
-                $digiverses = $digiverses->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if (!empty($tags)) {
-                $digiverses = $digiverses->whereHas('tags', function (Builder $query) use ($tags) {
-                    $query->whereIn('tags.id', $tags);
-                });
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $digiverses = $digiverses
-                ->eagerLoadBaseRelations($user_id)
-                ->orderBy('collections.created_at', 'desc')
-                ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Digiverses retrieved successfully', [
-                'digiverses' => CollectionResource::collection($digiverses),
-                'current_page' => (int) $digiverses->currentPage(),
-                'items_per_page' => (int) $digiverses->perPage(),
-                'total' => (int) $digiverses->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+
+        $page =  $request->query('page', 1);
+        $limit = $request->query('limit', 10);
+
+        $keyword = urldecode($request->query('keyword', ''));
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
+
+        $tags = $request->query('tags', '');
+        $tags = explode(',', urldecode($tags));
+        $tags = array_diff($tags, ['']);
+
+        $maxPrice = $request->query('max_price', -1);
+        $minPrice = $request->query('min_price', 0);
+
+        $orderBy = $request->query('order_by', 'created_at');
+        $orderDirection = $request->query('order_direction', 'asc');
+
+        $listDigiverseDTO = new ListDigiverseDTO(array_merge($request->only([
+            'page' => $page,
+            'limit' => $limit,
+            'keyword' => $keyword,
+            'tags' => $tags,
+            'creators' => $creators,
+            'max_price' => $maxPrice,
+            'min_price' => $minPrice,
+            'order_by' => $orderBy,
+            'order_direction' => $orderDirection,
+        ]), 
+        ['digiverse' => $digiverse]));
+
+        $queryDigiverseDTO = new DigiverseQueryDTO([
+            'page' => $listDigiverseDTO->page,
+            'limit' => $listDigiverseDTO->limit,
+            'keyword' => $listDigiverseDTO->keyword,
+            'tags' => $listDigiverseDTO->tags,
+            'creators' => $listDigiverseDTO->creators,
+            'max_price' => $listDigiverseDTO->max_price,
+            'min_price' => $listDigiverseDTO->min_price,
+            'order_by' => $listDigiverseDTO->orderBy,
+            'order_direction' => $listDigiverseDTO->orderDirection,
+            'user_id' => $user_id,
+        ]);
+
+        $digiverses = UserCreatedDigiverseQuery::execute($queryDigiverseDTO);
+
+        $digiverses = $digiverses
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy('collections.created_at', 'desc')
+            ->paginate($listDigiverseDTO->limit, ['*'], 'page', $listDigiverseDTO->page);
+
+        return $this->respondWithSuccess('Digiverses retrieved successfully', [
+            'digiverses' => CollectionResource::collection($digiverses),
+            'current_page' => (int) $digiverses->currentPage(),
+            'items_per_page' => (int) $digiverses->perPage(),
+            'total' => (int) $digiverses->total(),
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="/digiverse/",
+     *      operationId="listReviews",
+     *      tags={"digiverse"},
+     *      summary="List Reviews",
+     *      description="List Reviews",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Reviews retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="digiverse",
+     *                           ref="#/components/schemas/Digiverse"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listReviews(Request $request, $id)
     {
-        try {
             $collection = Collection::where('id', $id)->first();
             if (is_null($collection)) {
                 return $this->respondBadRequest('Invalid collection ID supplied');
@@ -788,11 +860,50 @@ class CollectionController extends Controller
             return $this->respondWithSuccess('Reviews retrieved successfully', [
                 'reviews' => $reviews,
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
+/**
+     * @OA\Patch(
+     *      path="/collections/",
+     *      operationId="archiveCollection",
+     *      tags={"Collection"},
+     *      summary="Archive a collection",
+     *      description="Archives a collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/archiveCollection")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection has been archived successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function archive(Request $request, $id)
     {
@@ -814,6 +925,50 @@ class CollectionController extends Controller
             'collection' => new CollectionResource($collection),
         ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/collections/",
+     *      operationId="deleteCollection",
+     *      tags={"Collection"},
+     *      summary="Delete a collection",
+     *      description="Deletes a collection",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/deleteCollection")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Collection deleted successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="collection",
+     *                           ref="#/components/schemas/Collection"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function delete(Request $request, $id)
     {
