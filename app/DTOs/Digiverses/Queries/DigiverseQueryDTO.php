@@ -3,6 +3,7 @@
 namespace App\DTOs\Digiverses\Queries;
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
+use App\Constants\Constants;
 
 class DigiverseQueryDTO extends DTOAbstract implements DTOInterface {
     public $page;
@@ -20,6 +21,7 @@ class DigiverseQueryDTO extends DTOAbstract implements DTOInterface {
 
     protected function configureValidatorRules(): array
     {
+        $max_items_count = Constants::MAX_ITEMS_LIMIT;
         return [
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', "max:{$max_items_count}"],

@@ -3,7 +3,7 @@
 namespace App\Interactors\Collections;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Digiverses\Requests\CreateCollectionDTO;
+use App\DTOs\Collections\Requests\CreateCollectionDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;

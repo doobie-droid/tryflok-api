@@ -91,21 +91,21 @@ class UpdateDigiverseInteractor implements InteractorInterface
         
     }
 
-    private static function updatePrice($digiverse, $price)
+    private static function updatePrice($digiverse, $dto_price)
     {
-        if (isset($price) && array_key_exists('id', $price)) {
-            $price = $digiverse->prices()->where('id', $price['id'])->first();
+        if (isset($dto_price) && array_key_exists('id', $dto_price)) {
+            $price = $digiverse->prices()->where('id', $dto_price['id'])->first();
 
-            if (array_key_exists('amount', $price) && !is_null($price['amount'])) {
-                $price->amount = $price['amount'];
+            if (array_key_exists('amount', $dto_price) && !is_null($dto_price['amount'])) {
+                $price->amount = $dto_price['amount'];
             }
 
-            if (array_key_exists('interval', $price) && !is_null($price['interval'])) {
-                $price->interval = $price['interval'];
+            if (array_key_exists('interval', $dto_price) && !is_null($dto_price['interval'])) {
+                $price->interval = $dto_price['interval'];
             }
 
-            if (array_key_exists('interval_amount', $price) && !is_null($price['interval_amount'])) {
-                $price->interval_amount = $price['interval_amount'];
+            if (array_key_exists('interval_amount', $dto_price) && !is_null($dto_price['interval_amount'])) {
+                $price->interval_amount = $dto_price['interval_amount'];
             }
 
             $price->save();

@@ -310,12 +310,17 @@ class CollectionController extends Controller
     
     public function updateDigiverse(Request $request, $id)
     {   
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
+
         $digiverse = Collection::where('id', $id)->where('type', 'digiverse')->first();
         if (is_null($digiverse)) {
             return $this->respondBadRequest("Digiverse not found");
         }
 
-        if ($digiverse->user_id !== $user->id) {
+        if ($digiverse->user_id !== $user_id) {
             return $this->respondBadRequest('You cannot update to this digiverse because you do not own it');
         }
 
@@ -508,8 +513,6 @@ class CollectionController extends Controller
         $limit = $request->query('limit', 10);
 
         $keyword = urldecode($request->query('keyword', ''));
-        $keywords = explode(' ', $keyword);
-        $keywords = array_diff($keywords, ['']);
 
         $tags = $request->query('tags', '');
         $tags = explode(',', urldecode($tags));
@@ -545,8 +548,8 @@ class CollectionController extends Controller
             'creators' => $listDigiverseDTO->creators,
             'max_price' => $listDigiverseDTO->max_price,
             'min_price' => $listDigiverseDTO->min_price,
-            'order_by' => $listDigiverseDTO->orderBy,
-            'order_direction' => $listDigiverseDTO->orderDirection,
+            'order_by' => $listDigiverseDTO->order_by,
+            'order_direction' => $listDigiverseDTO->order_direction,
         ]);
 
         $digiverses = DigiverseQuery::execute($queryDigiverseDTO);      

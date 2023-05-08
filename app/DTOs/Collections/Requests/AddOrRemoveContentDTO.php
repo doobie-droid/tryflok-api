@@ -37,6 +37,7 @@ class AddOrRemoveContentDTO extends DTOAbstract implements DTOInterface
      * @OA\Property()
      */
     public $contents_action;
+    public $collection;
 
 
     protected function configureValidatorRules(): array
@@ -58,6 +59,7 @@ class AddOrRemoveContentDTO extends DTOAbstract implements DTOInterface
         $this->contents = $data['contents'] ?? null;
         $this->content_id = $data['content_id'] ?? null;
         $this->content_action = $data['content_action'] ?? null;
+        $this->collection = $data['collection'] ?? null;
         return true;
     }
 }

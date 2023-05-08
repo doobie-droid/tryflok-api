@@ -58,14 +58,14 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
      * @var string
      * @OA\Property()
      */
-    public $ordey_by;
+    public $order_by;
 
     /**
      * page to search
      * @var string
      * @OA\Property()
      */
-    public $ordey_direction;
+    public $order_direction;
 
     /**
      * page to search
@@ -122,7 +122,7 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
         $this->keyword = $data['keyword'] ?? null;
         $this->max_price = $data['max_price'] ?? null;
         $this->min_price = $data['min_price'] ?? null;
-        $this->ordey_by = $data['order_by'] ?? null;
+        $this->order_by = $data['order_by'] ?? null;
         $this->order_direction = $data['order_direction'] ?? null;
         $this->tags = $data['tags'] ?? null;
         $this->creators = $data['creators'] ?? null;

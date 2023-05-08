@@ -3,7 +3,7 @@
 namespace App\Interactors\Collections;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Digiverses\Requests\AddOrRemoveContentDTO;
+use App\DTOs\Collections\Requests\AddOrRemoveContentDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
@@ -14,8 +14,8 @@ class AddOrRemoveContentInteractor implements InteractorInterface
 {
     public static function execute(DTOInterface $dto): mixed
     {
-        if (!($dto instanceof CreateCollectionDTO)) {
-            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', CreateCollectionDTO::class, get_class($dto)));
+        if (!($dto instanceof AddOrRemoveContentDTO)) {
+            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', AddOrRemoveContentDTO::class, get_class($dto)));
         }
         $user = Auth::user();
         if (!is_null($dto->contents) && is_array($dto->contents)) {
@@ -37,6 +37,6 @@ class AddOrRemoveContentInteractor implements InteractorInterface
 
         $dto->collection->content_types_available = $dto->collection->contentTypesAvailable($user->id);
 
-        return $collection;
+        return $dto->collection;
     }
 }

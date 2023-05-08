@@ -4,7 +4,7 @@ namespace App\Queries\Digiverse;
 
 use App\Queries\QueryInterface;
 use App\DTOs\DTOInterface;
-use App\DTOs\Digiverse\Queries\DigiverseQueryDTO;
+use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
 use App\Models;
 use App\Enums;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +17,7 @@ class DigiverseQuery implements QueryInterface {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', DigiverseQueryDTO::class, get_class($dto)));
         }
 
-        $digiverses = Collection::where('type', 'digiverse')
+        $digiverses = Models\Collection::where('type', 'digiverse')
                 ->where('is_available', 1)
                 ->where('approved_by_admin', 1)
                 ->where('is_adult', 0)
@@ -29,15 +29,17 @@ class DigiverseQuery implements QueryInterface {
                             $query->whereNull('live_ended_at')->orWhereDate('live_ended_at', '>=', now()->subHours(12));
                         });
                 });
-        $digiverses = self::filter_by_search_keywords($digiverses, $dto->keywords);
+        $digiverses = self::filter_by_search_keywords($digiverses, $dto->keyword);
         $digiverses = self::filter_by_tags($digiverses, $dto->tags);
         $digiverses = self::filter_by_creators($digiverses, $dto->creators);
 
         return $digiverses;
     }
 
-    private static function filter_by_keywords(Builder $builder, string $keywords): Builder
+    private static function filter_by_search_keywords(Builder $builder, string $keyword): Builder
     {
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
         if (!empty($keywords)) {
             $builder = $builder->where(function ($query) use ($keywords) {
                 $query->where('title', 'LIKE', "%{$keywords[0]}%")
@@ -51,7 +53,7 @@ class DigiverseQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_tags(Builder $builder, string $tags): Builder
+    private static function filter_by_tags(Builder $builder, array $tags): Builder
     {
         if (!empty($tags)) {
             $builder = $builder->whereHas('tags', function (Builder $query) use ($tags) {
@@ -61,7 +63,7 @@ class DigiverseQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_creators(Builder $builder, string $creators): Builder
+    private static function filter_by_creators(Builder $builder, array $creators): Builder
     {
         if (!empty($creators)) {
             $builder = $builder->whereIn('user_id', $creators);

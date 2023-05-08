@@ -91,6 +91,7 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
             'cover.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('image')],
             'trailer.asset_id' => ['sometimes', 'string', 'exists:assets,id', new AssetTypeRule('video')],
             'price' => ['sometimes'],
+            'price.id' => ['sometimes', 'exists:prices,id,deleted_at,NULL'],
             'price.amount' => ['sometimes', 'min:0', 'numeric', 'max:10000'],
             'price.interval' => ['sometimes', 'string', 'in:one-off,monthly'],
             'price.interval_amount' => ['sometimes', 'min:1', 'max:1', 'numeric', 'integer'],

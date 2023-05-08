@@ -34,7 +34,7 @@ class CreateDigiverseInteractor implements InteractorInterface
             'approved_by_admin' => 1,
             'show_only_in_collections' => 0,
             'views' => 0,
-            'is_challenge' => $dto->is_challenge,
+            'is_challenge' => $is_challenge,
         ]);
 
         if (!is_null($dto->max_subscribers)) {
