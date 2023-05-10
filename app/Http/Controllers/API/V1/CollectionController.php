@@ -153,7 +153,7 @@ class CollectionController extends Controller
 
     /**
      * @OA\Get(
-     *      path="/digiverses/",
+     *      path="/digiverses/{id}",
      *      operationId="showDigiverse",
      *      tags={"Digiverse"},
      *      summary="Show Digiverse",
@@ -210,7 +210,7 @@ class CollectionController extends Controller
 
     /**
      * @OA\Get(
-     *      path="/collections/",
+     *      path="/collections/{id}",
      *      operationId="showCollection",
      *      tags={"Collection"},
      *      summary="Show Collection",
@@ -266,7 +266,7 @@ class CollectionController extends Controller
 
     /**
      * @OA\Patch(
-     *      path="/digiverses/",
+     *      path="/digiverses/{id}",
      *      operationId="updateDigiverse",
      *      tags={"Digiverse"},
      *      summary="Update Digiverse",
@@ -336,7 +336,7 @@ class CollectionController extends Controller
 
     /**
      * @OA\Patch(
-     *      path="/collections/",
+     *      path="/collections/{id}/contents",
      *      operationId="addOrRemoveContents",
      *      tags={"Collection"},
      *      summary="Add or Remove Content",
@@ -397,7 +397,7 @@ class CollectionController extends Controller
    
     /**
      * @OA\Patch(
-     *      path="/collections/",
+     *      path="/collections/{id}",
      *      operationId="updateCollection",
      *      tags={"Collection"},
      *      summary="Update a collection",
@@ -696,7 +696,7 @@ class CollectionController extends Controller
 
             /**
      * @OA\Get(
-     *      path="/digiverses/",
+     *      path="/account/digiverses/",
      *      operationId="listUserCreeatedDigiverses",
      *      tags={"Digiverse"},
      *      summary="List User Created Digiverses",
@@ -805,7 +805,7 @@ class CollectionController extends Controller
 
     /**
      * @OA\Get(
-     *      path="/digiverse/",
+     *      path="/digiverse/{id}/reviews",
      *      operationId="listReviews",
      *      tags={"digiverse"},
      *      summary="List Reviews",
@@ -865,8 +865,8 @@ class CollectionController extends Controller
             ]);
     }
 /**
-     * @OA\Patch(
-     *      path="/collections/",
+     * @OA\Delete(
+     *      path="/collections/{id}/archive",
      *      operationId="archiveCollection",
      *      tags={"Collection"},
      *      summary="Archive a collection",
@@ -930,8 +930,8 @@ class CollectionController extends Controller
     }
 
     /**
-     * @OA\Patch(
-     *      path="/collections/",
+     * @OA\Delete(
+     *      path="/collections/{id}",
      *      operationId="deleteCollection",
      *      tags={"Collection"},
      *      summary="Delete a collection",
