@@ -41,7 +41,7 @@ class CreateCollectionDTO extends DTOAbstract implements DTOInterface
     public $title;
 
     /**
-     * description of user
+     * description of collection
      * @var string
      * @OA\Property()
      */

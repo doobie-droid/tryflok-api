@@ -46,243 +46,72 @@ use Verdant\XML2Array;
 
 class ContentController extends Controller
 {
+     /**
+     * @OA\Post(
+     *      path="/contents/",
+     *      operationId="createCOntent",
+     *      tags={"Content"},
+     *      summary="Create Content",
+     *      description="Creates a new content",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/createContentRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function create(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'title' => ['required', 'string', 'max: 200'],
-                'description' => ['required', 'string'],
-                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
-                'cover.asset_id' => ['required_if:type,pdf,audio,video,newsletter', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'price' => ['required'],
-                'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'live_provider' => ['required_if:type,live-video,live-audio', 'string', 'in:youtube,agora'],
-                'type' => ['required', 'string', 'in:pdf,audio,video,newsletter,live-audio,live-video'],
-                'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'nullable', 'exists:assets,id', new AssetTypeRule($request->type)],
-                'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
-                'article' => ['required_if:type,newsletter', 'string'],
-                'is_challenge' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
-                'pot_size' => ['required_if:is_challenge,1', 'integer', 'min:0'],
-                'minimum_contribution' => ['required_if:is_challenge,1', 'integer', 'min:10'],
-                'moderator_share' => ['required_if:is_challenge,1', 'integer', 'max:10', 'min:0'],
-                'loser_share' => ['required_if:is_challenge,1', 'integer', 'max:50', 'min:0'],
-                'winner_share' => ['required_if:is_challenge,1', 'integer', 'max:100', 'min:45', 'gte:loser_share', new SumCheckRule(['moderator_share', 'loser_share'], 100)],
-                'contestants' => ['required_if:is_challenge,1', 'size:2'],
-                'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id,deleted_at,NULL', "not_in:{$request->user()->id}"],
-                'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
-                'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
-
-            ], [
-                'contestants.*.not_in' => 'You cannot make yourself a contestant',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if (!in_array($request->type, ['live-video']) && isset($request->is_challenge) && (int) $request->is_challenge === 1) {
-                return $this->respondBadRequest("Only live video content can be a challenge");
-            }
-
-            $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
-            if (is_null($digiverse)) {
-                return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
-            }
-
-            if ($digiverse->user_id !== $request->user()->id) {
-                return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-            }
-
-            $user = $request->user();
-            $is_available = 0;
-            $is_challenge = 0;
-
-            if (in_array($request->type, ['live-audio', 'live-video', 'pdf', 'audio'])) {
-                $is_available = 1;
-            }
-
-            if (isset($request->is_challenge) && (int) $request->is_challenge === 1) {
-                $is_challenge = 1;
-            }
-
-            $content = Content::create([
-                'title' => $request->title,
-                'description' => $request->description,
-                'user_id' => $user->id,
-                'type' => $request->type,
-                'is_available' => $is_available,
-                'approved_by_admin' => 1,
-                'show_only_in_digiverses' => 1,
-                'live_status' => 'inactive',
-                'is_challenge' => $is_challenge,
-            ]);
-
-            if (!is_null($request->scheduled_date)) {
-                $content->scheduled_date = $request->scheduled_date;
-                $content->save();
-            }
-
-            if (!is_null($request->live_type)) {
-                $content->live_type = $request->live_type;
-                $content->save();
-            }
-
-            if (!is_null($request->asset_id) && $request->live_provider == 'youtube' && ($content->type == 'live-video' || $content->type == 'live-audio')) {
-                $content->live_provider = 'youtube';
-                $content->save();
-            }
-
-            if (!is_null($request->newsletter_position_elements)) {
-                $content->newsletter_position_elements = $request->newsletter_position_elements;
-                $content->save();
-            }
-
-
-            if ($content->type === 'live-audio' || $content->type === 'live-video') {
-                $content->metas()->createMany([
-                    [
-                        'key' => 'channel_name',
-                        'value' => "{$content->id}-" . date('Ymd'),
-                    ],
-                    [
-                        'key' => 'rtc_token',
-                        'value' => '',
-                    ],
-                    [
-                        'key' => 'rtm_token',
-                        'value' => '',
-                    ],
-                    [
-                        'key' => 'join_count',
-                        'value' => 0,
-                    ],
-                ]);
-
-                $content->liveHosts()->create([
-                    'user_id' => $user->id,
-                    'designation' => 'host',
-                ]);
-                $content->liveBroadcasters()->create([
-                    'user_id' => $user->id,
-                ]);
-            }
-
-            if ($is_challenge === 1) {
-                $content->metas()->createMany([
-                    [
-                        'key' => 'pot_size',
-                        'value' => $request->pot_size,
-                    ],
-                    [
-                        'key' => 'minimum_contribution',
-                        'value' => $request->minimum_contribution,
-                    ],
-                    [
-                        'key' => 'moderator_share',
-                        'value' => $request->moderator_share,
-                    ],
-                    [
-                        'key' => 'winner_share',
-                        'value' => $request->winner_share,
-                    ],
-                    [
-                        'key' => 'loser_share',
-                        'value' => $request->loser_share,
-                    ],
-                ]);
-
-                foreach ($request->contestants as $contestant_id) {
-                    $content->challengeContestants()->create([
-                        'user_id' => $contestant_id,
-                        'status' => 'pending',
-                    ]);
-                    $content->liveBroadcasters()->create([
-                        'user_id' => $contestant_id,
-                    ]);
-                    NotifyAddedToChallengeJob::dispatch(User::where('id', $contestant_id)->first(), $content);
-                }
-            }
-
-            if ($request->type === 'newsletter') {
-                $filename = date('Ymd') . Str::random(16);
-                $folder = join_path('assets', Str::random(16) . date('Ymd'), 'text');
-                $fullFilename = join_path($folder, $filename . '.html');
-                $url = join_path(config('flok.public_media_url'), $fullFilename);
-                $asset = Asset::create([
-                    'url' => $url,
-                    'storage_provider' => 'public-s3',
-                    'storage_provider_id' => $fullFilename,
-                    'asset_type' => 'text',
-                    'mime_type' => 'text/html',
-                ]);
-                $content->assets()->attach($asset->id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-
-                UploadHtmlJob::dispatch([
-                    'asset' => $asset,
-                    'article' => $request->article,
-                    'full_file_name' => $fullFilename,
-                ]);
-            }
-
-            $digiverse->contents()->attach($content->id, [
-                'id' => Str::uuid(),
-            ]);
-
-            $content->benefactors()->create([
-                'user_id' => $user->id,
-                'share' => 100,
-            ]);
-
-            $content->prices()->create([
-                'amount' => $request->price['amount'],
-                'interval' => 'one-off',
-                'interval_amount' => 1,
-            ]);
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover)) {
-                $content->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            if (!is_null($request->asset_id)) {
-                $content->assets()->attach($request->asset_id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-            }
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag_id) {
-                    $content->tags()->attach($tag_id, [
-                        'id' => Str::uuid(),
-                    ]);
-                }
-            }
-
-            NotifyExternalCommunityJob::dispatch([
-                'user' => $user,
-                'content' => $content,
-            ]);
-
-            $content = Content::where('id', $content->id)
-                ->eagerLoadBaseRelations()
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('Content has been created successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if (!in_array($request->type, ['live-video']) && isset($request->is_challenge) && (int) $request->is_challenge === 1) {
+            return $this->respondBadRequest("Only live video content can be a challenge");
         }
+
+        $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
+        }
+
+        if ($digiverse->user_id !== $request->user()->id) {
+            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
+        }
+
+        $contentDTO = new CreateContentDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
+        $content = CreateContentInteractor::execute($contentDTO);
+
+        $content = Content::where('id', $content->id)->eagerLoadBaseRelations()->eagerLoadSingleContentRelations()->first();
+
+        return $this->respondWithSuccess('Content has been created successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
 
     public function update(Request $request, $id)
