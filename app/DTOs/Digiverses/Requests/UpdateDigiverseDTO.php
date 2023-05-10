@@ -56,16 +56,22 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
     public $is_available;
 
     /**
-     * price amount
-     * @var \stdClass
-     * @OA\Property()
+     * @OA\Property(
+     *  property="price",
+     *  type="array",
+     *  @OA\Items(ref="#/components/schemas/UpdateDigiverseRequest")
+     * )
      */
     public $price;
 
     /**
-     * tags accompanying the digiverse
-     * @var \stdClass
-     * @OA\Property()
+     * id of tags to add to collection,
+     * @var array
+     * @OA\Property(
+     *      @OA\Items(
+     *          type="string",
+     *      )
+     * )
      */
     public $tags;
 
@@ -77,9 +83,11 @@ class UpdateDigiverseDTO extends DTOAbstract implements DTOInterface
     public $max_subscribers;
 
     /**
-     * trailer video
-     * @var \stdClass
-     * @OA\Property()
+     * @OA\Property(
+     *  property="trailerVideo",
+     *  type="array",
+     *  @OA\Items(ref="#/components/schemas/UpdateDigiverseRequest")
+     * )
      */
     public $trailer;
 

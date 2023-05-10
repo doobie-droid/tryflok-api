@@ -20,7 +20,7 @@ class CreateContentInteractor implements InteractorInterface
         if (!($dto instanceof CreateContentDTO)) {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', CreateContentDTO::class, get_class($dto)));
         }
-        $user = Auth::user();
+        $user = $dto->user;
         $is_available = 0;
         $is_challenge = 0;
 
@@ -75,7 +75,7 @@ class CreateContentInteractor implements InteractorInterface
         self::addBenefactors($content, $user->id); 
         self::nofityExternalCommunity($content, $user);
         self::addMetas($content, $dto, $user);
-        self::addNewsletter($content, $dto, $user);
+        self::addNewsletter($content, $dto);
         return $content;
     }
 
@@ -135,7 +135,7 @@ class CreateContentInteractor implements InteractorInterface
         ]);   
     }
 
-    private static function addNewsletter($content, $dto, $user) 
+    private static function addNewsletter($content, $dto) 
     {
         if ($dto->type === 'newsletter') {
             $filename = date('Ymd') . Str::random(16);

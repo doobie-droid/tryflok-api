@@ -43,7 +43,7 @@ class CreateDigiverseDTO extends DTOAbstract implements DTOInterface
 
     /**
      * price amount
-     * @var \stdClass
+     * @var string
      * @OA\Property()
      */
     public $price_amount;
@@ -63,9 +63,13 @@ class CreateDigiverseDTO extends DTOAbstract implements DTOInterface
     public $price_interval_amount;
 
     /**
-     * tags accompanying the digiverse
-     * @var string
-     * @OA\Property()
+     * id of tags to add to collection,
+     * @var array
+     * @OA\Property(
+     *      @OA\Items(
+     *          type="string",
+     *      )
+     * )
      */
     public $tags;
 

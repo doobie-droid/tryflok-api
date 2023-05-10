@@ -49,7 +49,7 @@ class ContentController extends Controller
      /**
      * @OA\Post(
      *      path="/contents/",
-     *      operationId="createCOntent",
+     *      operationId="createContent",
      *      tags={"Content"},
      *      summary="Create Content",
      *      description="Creates a new content",
@@ -91,6 +91,7 @@ class ContentController extends Controller
      */
     public function create(Request $request)
     {
+        $user = $request->user();
         if (!in_array($request->type, ['live-video']) && isset($request->is_challenge) && (int) $request->is_challenge === 1) {
             return $this->respondBadRequest("Only live video content can be a challenge");
         }
@@ -100,11 +101,11 @@ class ContentController extends Controller
             return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
         }
 
-        if ($digiverse->user_id !== $request->user()->id) {
+        if ($digiverse->user_id !== $user->id) {
             return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
         }
 
-        $contentDTO = new CreateContentDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
+        $contentDTO = new CreateContentDTO(array_merge($request->all(), ['user' => $user], ['digiverse' => $digiverse]));
         $content = CreateContentInteractor::execute($contentDTO);
 
         $content = Content::where('id', $content->id)->eagerLoadBaseRelations()->eagerLoadSingleContentRelations()->first();
@@ -114,163 +115,80 @@ class ContentController extends Controller
         ]);
     }
 
+         /**
+     * @OA\Post(
+     *      path="/contents/",
+     *      operationId="updateCOntent",
+     *      tags={"Content"},
+     *      summary="Update Content",
+     *      description="Updates an existing content",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/updateContentRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function update(Request $request, $id)
     {
-        try {
-            $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string','exists:contents,id,deleted_at,NULL'],
-                'title' => ['sometimes', 'nullable', 'string', 'max:200', 'min:1'],
-                'description' => ['sometimes', 'nullable', 'string'],
-                'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'live_provider' => ['required_if:type,live-audio,live-video', 'string', 'in:youtube,agora'],
-                'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'exists:assets,id'],
-                'price' => ['sometimes', 'nullable'],
-                'price.amount' => ['sometimes', 'nullable', 'min:0', 'numeric', 'max:1000'],
-                'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'tags.*.action' => ['required', 'string', 'in:add,remove'],
-                'is_available' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
-                'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
-                'article' => ['sometimes', 'nullable', 'string'],
-                'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
-                'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
-            ]);
-
-            if ($validator1->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator1->errors()->toArray());
-            }
-
-            //make sure user owns content
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)
-                ->eagerLoadBaseRelations()
-                ->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to update this content');
-            }
-
-            $validator2 = Validator::make(array_merge($request->all()), [
-                'asset_id' => ['sometimes', 'nullable', 'exists:assets,id', new AssetTypeRule($content->type)],
-            ]);
-            if ($validator2->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator2->errors()->toArray());
-            }
-
-            if (!is_null($request->is_available)) {
-                // ensure that asset content is ready before it can be marked as available
-                if (in_array($content->type, ['video', 'pdf', 'audio', 'newsletter']) && $content->assets()->first()->processing_complete != 1) {
-                    return $this->respondBadRequest("Hey there! We are making some optimizations to your content, please wait till you get a notification that it is ready then you can mark it as available.");
-                }
-                $content->is_available = $request->is_available;
-            }
-
+        $user = '';
+        if (! is_null($request->user())) {
             $user = $request->user();
-            if (!is_null($request->title)) {
-                $content->title = $request->title;
-            }
-
-            if (!is_null($request->description)) {
-                $content->description = $request->description;
-            }
-
-            if (!is_null($request->scheduled_date)) {
-                $content->scheduled_date = $request->scheduled_date;
-            }
-
-            if (!is_null($request->newsletter_position_elements)) {
-                $content->newsletter_position_elements = $request->newsletter_position_elements;
-            }
-
-            $content->save();
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
-                $oldCover = $content->cover()->first();
-                if (!is_null($oldCover)) {
-                    $content->cover()->detach($oldCover->id);
-                    $oldCover->delete();
-                }
-
-                $content->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            $oldAsset = $content->assets()->first();
-            if (!is_null($request->asset_id) && $request->asset_id != $oldAsset->id ) {
-                $content->assets()->detach($oldAsset->id);
-                $oldAsset->resolutions()->delete();
-                $oldAsset->delete();
-                $content->assets()->attach($request->asset_id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-            }
-
-            if (!is_null($request->asset_id) && $request->live_provider == 'youtube' && ($content->type == 'live-video' || $content->type == 'live-audio')) {
-                $content->live_provider = 'youtube';
-                $content->save();
-            }
-
-            if (!is_null($request->live_type)) {
-                $content->live_type = $request->live_type;
-                $content->save();
-            }
-
-            if (!is_null($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tagData) {
-                    if ($tagData['action'] === 'add') {
-                        $content->tags()
-                            ->syncWithoutDetaching([
-                                $tagData['id'] => [
-                                    'id' => Str::uuid(),
-                                ],
-                            ]);
-                    }
-
-                    if ($tagData['action'] === 'remove') {
-                        $content->tags()->detach($tagData['id']);
-                    }
-                }
-            }
-
-            if (!is_null($request->price)) {
-                $price = $content->prices()->first();
-                if (is_null($price)) {
-                    $content->prices()->create([
-                        'amount' => $request->price['amount'],
-                        'interval' => 'one-off',
-                        'interval_amount' => 1,
-                    ]);
-                } else {
-                    $price->amount = $request->price['amount'];
-                    $price->save();
-                }
-            }
-
-            if (!is_null($request->article) && $content->type === 'newsletter') {
-                $filename = date('Ymd') . Str::random(16);
-                $folder = join_path('assets', Str::random(16) . date('Ymd'), 'text');
-                $fullFilename = join_path($folder, $filename . '.html');
-                $url = join_path(config('flok.public_media_url'), $fullFilename);
-
-                $oldArticle = $content->assets()->first();
-                $oldArticle->url = $url;
-                $oldArticle->storage_provider_id = $fullFilename;
-                $oldArticle->save();
-                UploadHtmlJob::dispatch([
-                    'asset' => $oldArticle,
-                    'article' => $request->article,
-                    'full_file_name' => $fullFilename,
-                ]);
-            }
-
-            return $this->respondWithSuccess('Content has been updated successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+
+        $content = Content::where('id', $id)->eagerLoadBaseRelations()->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to update this content');
+        }
+
+        $contentDTO = new UpdateContentDTO(array_merge($request->all(), ['user' => $user], ['content' => $content]));
+
+        if (!is_null($contentDTO->is_available)) {
+            // ensure that asset content is ready before it can be marked as available
+            if (in_array($content->type, ['video', 'pdf', 'audio', 'newsletter']) && $content->assets()->first()->processing_complete != 1) {
+                return $this->respondBadRequest("Hey there! We are making some optimizations to your content, please wait till you get a notification that it is ready then you can mark it as available.");
+            }
+            $content->is_available = $contentDTO->is_available;
+        }
+
+        $content = UpdateContentInteractor::execute($contentDTO); 
+
+        return $this->respondWithSuccess('Content has been updated successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
 
     public function archive(Request $request, $id)

@@ -56,15 +56,19 @@ class CreateContentDTO extends DTOAbstract implements DTOInterface
 
     /**
      * price amount
-     * @var \stdClass
+     * @var string
      * @OA\Property()
      */
     public $price_amount;
 
     /**
-     * tags accompanying the digiverse
-     * @var string
-     * @OA\Property()
+     * id of tags to add to collection,
+     * @var array
+     * @OA\Property(
+     *      @OA\Items(
+     *          type="string",
+     *      )
+     * )
      */
     public $tags;
 
@@ -165,6 +169,7 @@ class CreateContentDTO extends DTOAbstract implements DTOInterface
      * @OA\Property()
      */
     public $live_type;
+    public $user;
 
     protected function configureValidatorRules(): array
     {
@@ -179,7 +184,7 @@ class CreateContentDTO extends DTOAbstract implements DTOInterface
             'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
             'live_provider' => ['required_if:type,live-video,live-audio', 'string', 'in:youtube,agora'],
             'type' => ['required', 'string', 'in:pdf,audio,video,newsletter,live-audio,live-video'],
-            'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'nullable', 'exists:assets,id', new AssetTypeRule($request->type)],
+            'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'nullable', 'exists:assets,id', new AssetTypeRule($this->data['type'])],
             'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
             'article' => ['required_if:type,newsletter', 'string'],
             'is_challenge' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
@@ -189,7 +194,7 @@ class CreateContentDTO extends DTOAbstract implements DTOInterface
             'loser_share' => ['required_if:is_challenge,1', 'integer', 'max:50', 'min:0'],
             'winner_share' => ['required_if:is_challenge,1', 'integer', 'max:100', 'min:45', 'gte:loser_share', new SumCheckRule(['moderator_share', 'loser_share'], 100)],
             'contestants' => ['required_if:is_challenge,1', 'size:2'],
-            'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id,deleted_at,NULL', "not_in:{$request->user()->id}"],
+            'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id,deleted_at,NULL', "not_in:{$this->data['user']->id}"],
             'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
             'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
             'contestants.*.not_in' => 'You cannot make yourself a contestant',
@@ -224,6 +229,7 @@ class CreateContentDTO extends DTOAbstract implements DTOInterface
         $this->is_challenge = $data['is_challenge'] ?? null;
         $this->pot_size = $data['pot_size'] ?? null;
         $this->minimum_contribution = $data['minimum_contribution'] ?? null;
+        $this->user = $data['user'] ?? null;
         return true;
     }
 }

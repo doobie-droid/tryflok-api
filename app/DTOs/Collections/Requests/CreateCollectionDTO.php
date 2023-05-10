@@ -26,10 +26,12 @@ class CreateCollectionDTO extends DTOAbstract implements DTOInterface
      */
     public $digiverse_id;
 
-    /**
-     *digiverse
-     * @var string
-     * @OA\Property()
+   /**
+     * @OA\Property(
+     *  property="digiverse",
+     *  type="array",
+     *  @OA\Items(ref="#/components/schemas/CreateCollectionRequest")
+     * )
      */
     public $digiverse;
 
@@ -56,15 +58,19 @@ class CreateCollectionDTO extends DTOAbstract implements DTOInterface
 
     /**
      * price amount
-     * @var \stdClass
+     * @var string
      * @OA\Property()
      */
     public $price_amount;
 
     /**
-     * tags accompanying the digiverse
-     * @var string
-     * @OA\Property()
+     * id of tags to add to collection,
+     * @var array
+     * @OA\Property(
+     *      @OA\Items(
+     *          type="string",
+     *      )
+     * )
      */
     public $tags;
 

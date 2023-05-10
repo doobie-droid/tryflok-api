@@ -68,15 +68,19 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
     public $order_direction;
 
     /**
-     * page to search
-     * @var \std::class
-     * @OA\Property()
+     * id of tags to search,
+     * @var array
+     * @OA\Property(
+     *      @OA\Items(
+     *          type="string",
+     *      )
+     * )
      */
     public $tags;
 
     /**
      * page to search
-     * @var \std::class
+     * @var string
      * @OA\Property()
      */
     public $creators;
