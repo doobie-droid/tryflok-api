@@ -8,7 +8,7 @@ use App\Services\MessageChannels\WhatsApp\TestClient;
 
 
 
-class Service implements MessageChannelsInterface
+class Service 
 {
 
     protected $driver;
@@ -21,5 +21,9 @@ class Service implements MessageChannelsInterface
         // } else {
         //     $this->driver = new Client;
         // }
+
+        
+
     }
+    
 }

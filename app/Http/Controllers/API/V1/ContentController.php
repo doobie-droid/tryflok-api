@@ -43,613 +43,582 @@ use Illuminate\Support\Facades\Http;
 use App\Rules\YoutubeUrl;
 use App\Models\Podcast as PodcastModel;
 use Verdant\XML2Array;
+use App\Interactors\Contents\CreateContentInteractor;
+use App\DTOs\Contents\Requests\CreateContentDTO;
+use App\Interactors\Contents\UpdateContentInteractor;
+use App\DTOs\Contents\Requests\UpdateContentDTO;
+use App\DTOs\Contents\Requests\AttachMediaToContentDTO;
+use App\DTOs\Contents\Requests\publishIssueDTO;
+use App\DTOs\Contents\Requests\CreateIssueDTO;
 
 class ContentController extends Controller
 {
+     /**
+     * @OA\Post(
+     *      path="/contents/",
+     *      operationId="createContent",
+     *      tags={"Content"},
+     *      summary="Create Content",
+     *      description="Creates a new content",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/createContentRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function create(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'title' => ['required', 'string', 'max: 200'],
-                'description' => ['required', 'string'],
-                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
-                'cover.asset_id' => ['required_if:type,pdf,audio,video,newsletter', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'price' => ['required'],
-                'price.amount' => ['required', 'min:0', 'numeric', 'max:1000'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'live_provider' => ['required_if:type,live-video,live-audio', 'string', 'in:youtube,agora'],
-                'type' => ['required', 'string', 'in:pdf,audio,video,newsletter,live-audio,live-video'],
-                'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'nullable', 'exists:assets,id', new AssetTypeRule($request->type)],
-                'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
-                'article' => ['required_if:type,newsletter', 'string'],
-                'is_challenge' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
-                'pot_size' => ['required_if:is_challenge,1', 'integer', 'min:0'],
-                'minimum_contribution' => ['required_if:is_challenge,1', 'integer', 'min:10'],
-                'moderator_share' => ['required_if:is_challenge,1', 'integer', 'max:10', 'min:0'],
-                'loser_share' => ['required_if:is_challenge,1', 'integer', 'max:50', 'min:0'],
-                'winner_share' => ['required_if:is_challenge,1', 'integer', 'max:100', 'min:45', 'gte:loser_share', new SumCheckRule(['moderator_share', 'loser_share'], 100)],
-                'contestants' => ['required_if:is_challenge,1', 'size:2'],
-                'contestants.*' => ['required_if:is_challenge,1', 'string', 'distinct', 'exists:users,id,deleted_at,NULL', "not_in:{$request->user()->id}"],
-                'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
-                'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
-
-            ], [
-                'contestants.*.not_in' => 'You cannot make yourself a contestant',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if (!in_array($request->type, ['live-video']) && isset($request->is_challenge) && (int) $request->is_challenge === 1) {
-                return $this->respondBadRequest("Only live video content can be a challenge");
-            }
-
-            $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
-            if (is_null($digiverse)) {
-                return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
-            }
-
-            if ($digiverse->user_id !== $request->user()->id) {
-                return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-            }
-
-            $user = $request->user();
-            $is_available = 0;
-            $is_challenge = 0;
-
-            if (in_array($request->type, ['live-audio', 'live-video', 'pdf', 'audio'])) {
-                $is_available = 1;
-            }
-
-            if (isset($request->is_challenge) && (int) $request->is_challenge === 1) {
-                $is_challenge = 1;
-            }
-
-            $content = Content::create([
-                'title' => $request->title,
-                'description' => $request->description,
-                'user_id' => $user->id,
-                'type' => $request->type,
-                'is_available' => $is_available,
-                'approved_by_admin' => 1,
-                'show_only_in_digiverses' => 1,
-                'live_status' => 'inactive',
-                'is_challenge' => $is_challenge,
-            ]);
-
-            if (!is_null($request->scheduled_date)) {
-                $content->scheduled_date = $request->scheduled_date;
-                $content->save();
-            }
-
-            if (!is_null($request->live_type)) {
-                $content->live_type = $request->live_type;
-                $content->save();
-            }
-
-            if (!is_null($request->asset_id) && $request->live_provider == 'youtube' && ($content->type == 'live-video' || $content->type == 'live-audio')) {
-                $content->live_provider = 'youtube';
-                $content->save();
-            }
-
-            if (!is_null($request->newsletter_position_elements)) {
-                $content->newsletter_position_elements = $request->newsletter_position_elements;
-                $content->save();
-            }
-
-
-            if ($content->type === 'live-audio' || $content->type === 'live-video') {
-                $content->metas()->createMany([
-                    [
-                        'key' => 'channel_name',
-                        'value' => "{$content->id}-" . date('Ymd'),
-                    ],
-                    [
-                        'key' => 'rtc_token',
-                        'value' => '',
-                    ],
-                    [
-                        'key' => 'rtm_token',
-                        'value' => '',
-                    ],
-                    [
-                        'key' => 'join_count',
-                        'value' => 0,
-                    ],
-                ]);
-
-                $content->liveHosts()->create([
-                    'user_id' => $user->id,
-                    'designation' => 'host',
-                ]);
-                $content->liveBroadcasters()->create([
-                    'user_id' => $user->id,
-                ]);
-            }
-
-            if ($is_challenge === 1) {
-                $content->metas()->createMany([
-                    [
-                        'key' => 'pot_size',
-                        'value' => $request->pot_size,
-                    ],
-                    [
-                        'key' => 'minimum_contribution',
-                        'value' => $request->minimum_contribution,
-                    ],
-                    [
-                        'key' => 'moderator_share',
-                        'value' => $request->moderator_share,
-                    ],
-                    [
-                        'key' => 'winner_share',
-                        'value' => $request->winner_share,
-                    ],
-                    [
-                        'key' => 'loser_share',
-                        'value' => $request->loser_share,
-                    ],
-                ]);
-
-                foreach ($request->contestants as $contestant_id) {
-                    $content->challengeContestants()->create([
-                        'user_id' => $contestant_id,
-                        'status' => 'pending',
-                    ]);
-                    $content->liveBroadcasters()->create([
-                        'user_id' => $contestant_id,
-                    ]);
-                    NotifyAddedToChallengeJob::dispatch(User::where('id', $contestant_id)->first(), $content);
-                }
-            }
-
-            if ($request->type === 'newsletter') {
-                $filename = date('Ymd') . Str::random(16);
-                $folder = join_path('assets', Str::random(16) . date('Ymd'), 'text');
-                $fullFilename = join_path($folder, $filename . '.html');
-                $url = join_path(config('flok.public_media_url'), $fullFilename);
-                $asset = Asset::create([
-                    'url' => $url,
-                    'storage_provider' => 'public-s3',
-                    'storage_provider_id' => $fullFilename,
-                    'asset_type' => 'text',
-                    'mime_type' => 'text/html',
-                ]);
-                $content->assets()->attach($asset->id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-
-                UploadHtmlJob::dispatch([
-                    'asset' => $asset,
-                    'article' => $request->article,
-                    'full_file_name' => $fullFilename,
-                ]);
-            }
-
-            $digiverse->contents()->attach($content->id, [
-                'id' => Str::uuid(),
-            ]);
-
-            $content->benefactors()->create([
-                'user_id' => $user->id,
-                'share' => 100,
-            ]);
-
-            $content->prices()->create([
-                'amount' => $request->price['amount'],
-                'interval' => 'one-off',
-                'interval_amount' => 1,
-            ]);
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover)) {
-                $content->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            if (!is_null($request->asset_id)) {
-                $content->assets()->attach($request->asset_id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-            }
-
-            if (isset($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tag_id) {
-                    $content->tags()->attach($tag_id, [
-                        'id' => Str::uuid(),
-                    ]);
-                }
-            }
-
-            NotifyExternalCommunityJob::dispatch([
-                'user' => $user,
-                'content' => $content,
-            ]);
-
-            $content = Content::where('id', $content->id)
-                ->eagerLoadBaseRelations()
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('Content has been created successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = $request->user();
+        if (!in_array($request->type, ['live-video']) && isset($request->is_challenge) && (int) $request->is_challenge === 1) {
+            return $this->respondBadRequest("Only live video content can be a challenge");
         }
+
+        $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
+        if (is_null($digiverse)) {
+            return $this->respondBadRequest("The collection with ID {$request->digiverse_id} is not a digiverse");
+        }
+
+        if ($digiverse->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
+        }
+
+        $contentDTO = new CreateContentDTO(array_merge($request->all(), ['user' => $user], ['digiverse' => $digiverse]));
+        $content = CreateContentInteractor::execute($contentDTO);
+
+        $content = Content::where('id', $content->id)->eagerLoadBaseRelations()->eagerLoadSingleContentRelations()->first();
+
+        return $this->respondWithSuccess('Content has been created successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
 
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}",
+     *      operationId="updateContent",
+     *      tags={"Content"},
+     *      summary="Update Content",
+     *      description="Updates an existing content",
+     *      @OA\RequestBody(
+     *          required=true,
+     *          @OA\JsonContent(ref="#/components/schemas/updateContentRquest")
+     *      ),
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     public function update(Request $request, $id)
     {
-        try {
-            $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string','exists:contents,id,deleted_at,NULL'],
-                'title' => ['sometimes', 'nullable', 'string', 'max:200', 'min:1'],
-                'description' => ['sometimes', 'nullable', 'string'],
-                'cover.asset_id' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'live_provider' => ['required_if:type,live-audio,live-video', 'string', 'in:youtube,agora'],
-                'asset_id' => ['required_if:type,pdf,audio,video', 'required_if:live_provider,youtube', 'exists:assets,id'],
-                'price' => ['sometimes', 'nullable'],
-                'price.amount' => ['sometimes', 'nullable', 'min:0', 'numeric', 'max:1000'],
-                'tags' => ['sometimes'],
-                'tags.*.id' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'tags.*.action' => ['required', 'string', 'in:add,remove'],
-                'is_available' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1'],
-                'scheduled_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:now'],
-                'article' => ['sometimes', 'nullable', 'string'],
-                'newsletter_position_elements' => ['sometimes', 'nullable', 'json'],
-                'live_type' => ['sometimes', 'nullable', 'string', 'in:broadcast,interactive'],
-            ]);
-
-            if ($validator1->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator1->errors()->toArray());
-            }
-
-            //make sure user owns content
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)
-                ->eagerLoadBaseRelations()
-                ->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to update this content');
-            }
-
-            $validator2 = Validator::make(array_merge($request->all()), [
-                'asset_id' => ['sometimes', 'nullable', 'exists:assets,id', new AssetTypeRule($content->type)],
-            ]);
-            if ($validator2->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator2->errors()->toArray());
-            }
-
-            if (!is_null($request->is_available)) {
-                // ensure that asset content is ready before it can be marked as available
-                if (in_array($content->type, ['video', 'pdf', 'audio', 'newsletter']) && $content->assets()->first()->processing_complete != 1) {
-                    return $this->respondBadRequest("Hey there! We are making some optimizations to your content, please wait till you get a notification that it is ready then you can mark it as available.");
-                }
-                $content->is_available = $request->is_available;
-            }
-
+        $user = '';
+        if (! is_null($request->user())) {
             $user = $request->user();
-            if (!is_null($request->title)) {
-                $content->title = $request->title;
-            }
-
-            if (!is_null($request->description)) {
-                $content->description = $request->description;
-            }
-
-            if (!is_null($request->scheduled_date)) {
-                $content->scheduled_date = $request->scheduled_date;
-            }
-
-            if (!is_null($request->newsletter_position_elements)) {
-                $content->newsletter_position_elements = $request->newsletter_position_elements;
-            }
-
-            $content->save();
-
-            if (!is_null($request->cover) && array_key_exists('asset_id', $request->cover) && !is_null($request->cover['asset_id']) && $request->cover['asset_id'] != '') {
-                $oldCover = $content->cover()->first();
-                if (!is_null($oldCover)) {
-                    $content->cover()->detach($oldCover->id);
-                    $oldCover->delete();
-                }
-
-                $content->cover()->attach($request->cover['asset_id'], [
-                    'id' => Str::uuid(),
-                    'purpose' => 'cover',
-                ]);
-            }
-
-            $oldAsset = $content->assets()->first();
-            if (!is_null($request->asset_id) && $request->asset_id != $oldAsset->id ) {
-                $content->assets()->detach($oldAsset->id);
-                $oldAsset->resolutions()->delete();
-                $oldAsset->delete();
-                $content->assets()->attach($request->asset_id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'content-asset',
-                ]);
-            }
-
-            if (!is_null($request->asset_id) && $request->live_provider == 'youtube' && ($content->type == 'live-video' || $content->type == 'live-audio')) {
-                $content->live_provider = 'youtube';
-                $content->save();
-            }
-
-            if (!is_null($request->live_type)) {
-                $content->live_type = $request->live_type;
-                $content->save();
-            }
-
-            if (!is_null($request->tags) && is_array($request->tags)) {
-                foreach ($request->tags as $tagData) {
-                    if ($tagData['action'] === 'add') {
-                        $content->tags()
-                            ->syncWithoutDetaching([
-                                $tagData['id'] => [
-                                    'id' => Str::uuid(),
-                                ],
-                            ]);
-                    }
-
-                    if ($tagData['action'] === 'remove') {
-                        $content->tags()->detach($tagData['id']);
-                    }
-                }
-            }
-
-            if (!is_null($request->price)) {
-                $price = $content->prices()->first();
-                if (is_null($price)) {
-                    $content->prices()->create([
-                        'amount' => $request->price['amount'],
-                        'interval' => 'one-off',
-                        'interval_amount' => 1,
-                    ]);
-                } else {
-                    $price->amount = $request->price['amount'];
-                    $price->save();
-                }
-            }
-
-            if (!is_null($request->article) && $content->type === 'newsletter') {
-                $filename = date('Ymd') . Str::random(16);
-                $folder = join_path('assets', Str::random(16) . date('Ymd'), 'text');
-                $fullFilename = join_path($folder, $filename . '.html');
-                $url = join_path(config('flok.public_media_url'), $fullFilename);
-
-                $oldArticle = $content->assets()->first();
-                $oldArticle->url = $url;
-                $oldArticle->storage_provider_id = $fullFilename;
-                $oldArticle->save();
-                UploadHtmlJob::dispatch([
-                    'asset' => $oldArticle,
-                    'article' => $request->article,
-                    'full_file_name' => $fullFilename,
-                ]);
-            }
-
-            return $this->respondWithSuccess('Content has been updated successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+
+        $content = Content::where('id', $id)->eagerLoadBaseRelations()->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to update this content');
+        }
+
+        $contentDTO = new UpdateContentDTO(array_merge($request->all(), ['user' => $user], ['content' => $content]));
+
+        if (!is_null($contentDTO->is_available)) {
+            // ensure that asset content is ready before it can be marked as available
+            if (in_array($content->type, ['video', 'pdf', 'audio', 'newsletter']) && $content->assets()->first()->processing_complete != 1) {
+                return $this->respondBadRequest("Hey there! We are making some optimizations to your content, please wait till you get a notification that it is ready then you can mark it as available.");
+            }
+            $content->is_available = $contentDTO->is_available;
+        }
+
+        $content = UpdateContentInteractor::execute($contentDTO); 
+
+        return $this->respondWithSuccess('Content has been updated successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Delete(
+     *      path="/contents/{id}/archive",
+     *      operationId="updateContent",
+     *      tags={"Content"},
+     *      summary="Archive Content",
+     *      description="Archives a content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been archived successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function archive(Request $request, $id)
     {
-        try {
-            //make sure user owns content
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)
-                ->eagerLoadBaseRelations()
-                ->first();
-
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to update this content');
-            }
-
-            $content->archived_at = now();
-            $content->save();
-            return $this->respondWithSuccess('Content has been archived successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->eagerLoadBaseRelations()->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to update this content');
+        }
+        $content->archived_at = now();
+        $content->save();
+        return $this->respondWithSuccess('Content has been archived successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Delete(
+     *      path="/contents/{id}",
+     *      operationId="deleteContent",
+     *      tags={"Content"},
+     *      summary="Delete Content",
+     *      description="Deletes a content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content deleted successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function delete(Request $request, $id)
     {
-        try {
-            //make sure user owns content
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)
-                ->eagerLoadBaseRelations()
-                ->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to update this content');
-            }
-
-            // make sure there are no active purchases
-            $active_purchases = $content->userables()->where('status', 'available')->count();
-            if ($active_purchases > 0) {
-                return $this->respondBadRequest('You cannot delete a content that has active purchases');
-            }
-
-            $content_holder = $content;
-            $content->delete();
-            if ($content_holder->digiverses->first()->podcastContents->isEmpty()) {
-                PodcastModel::where('digiverse_id', $content->digiverses->first()->id)->delete();
-            }
-            return $this->respondWithSuccess('Content deleted successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->eagerLoadBaseRelations()->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to update this content');
+        }
+
+        // make sure there are no active purchases
+        $active_purchases = $content->userables()->where('status', 'available')->count();
+        if ($active_purchases > 0) {
+            return $this->respondBadRequest('You cannot delete a content that has active purchases');
+        }
+
+        $content_holder = $content;
+        $content->delete();
+        if ($content_holder->digiverses->first()->podcastContents->isEmpty()) {
+            PodcastModel::where('digiverse_id', $content->digiverses->first()->id)->delete();
+        }
+        return $this->respondWithSuccess('Content deleted successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/{id}/attach-media",
+     *      operationId="attachMediaToContent",
+     *      tags={"Content"},
+     *      summary="Attach Content",
+     *      description="Attaches media to a content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Assets attached successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function attachMediaToContent(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL' ],
-                'asset_ids' => ['required'],
-                'asset_ids.*' => ['sometimes', 'nullable', 'string', 'exists:assets,id'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-
-            if ($request->user()->id !== $content->user_id) {
-                return $this->respondBadRequest('You cannot edit this content because you do not own it');
-            }
-
-            foreach ($request->asset_ids as $asset_id) {
-                $content->assets()->attach($asset_id, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'attached-media',
-                ]);
-            }
-
-            return $this->respondWithSuccess('Assets attached successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot edit this content because you do not own it');
+        }
+        
+        $contentDTO =  new AttachMediaToContentDTO($request->all());
+
+        foreach ($contentDTO->asset_ids as $asset_id) {
+            $content->assets()->attach($asset_id, [
+                'id' => Str::uuid(),
+                'purpose' => 'attached-media',
+            ]);
+        }
+
+        return $this->respondWithSuccess('Assets attached successfully');
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/{id}/issues",
+     *      operationId="createIssue",
+     *      tags={"Content"},
+     *      summary="Create Issue",
+     *      description="Create Issue",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Issue has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function createIssue(Request $request, $id)
     {
-        try {
-            $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'title' => ['required', 'string', 'max:200', 'min:1'],
-                'description' => ['required', 'string'],
-            ]);
-
-            if ($validator1->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator1->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to create an issue for this content');
-            }
-
-            if ($content->type !== 'newsletter') {
-                return $this->respondBadRequest('Issues can only be created for newletters');
-            }
-
-            $issue = $content->issues()->create([
-                'title' => $request->title,
-                'description' => $request->description,
-                'is_available' => 0,
-            ]);
-
-            return $this->respondWithSuccess('Issue has been created successfully', [
-                'issue' => $issue->with('content')->first(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to create an issue for this content');
+        }
+
+        if ($content->type !== 'newsletter') {
+            return $this->respondBadRequest('Issues can only be created for newletters');
+        }
+
+        $contentDTO =  new CreateIssueDTO($request->all());
+
+        $issue = $content->issues()->create([
+            'title' => $contentDTO->title,
+            'description' => $contentDTO->description,
+            'is_available' => 0,
+        ]);
+
+        return $this->respondWithSuccess('Issue has been created successfully', [
+            'issue' => $issue->with('content')->first(),
+        ]);
     }
+
+    /**
+     * @OA\Put(
+     *      path="/contents/{id}/issues",
+     *      operationId="updateIssue",
+     *      tags={"Content"},
+     *      summary="Update Issue",
+     *      description="Update Issue",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Issue has been updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function updateIssue(Request $request, $id)
     {
-        try {
-            $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'issue_id' => ['required', 'string', 'exists:content_issues,id'],
-                'title' => ['sometimes', 'nullable', 'string', 'max:200', 'min:1'],
-                'description' => ['sometimes', 'nullable', 'string'],
-            ]);
-
-            if ($validator1->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator1->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to create an issue for this content');
-            }
-
-            if ($content->type !== 'newsletter') {
-                return $this->respondBadRequest('Issues can only be created or updated for newletters');
-            }
-
-            $issue = $content->issues()->where('id', $request->issue_id)->first();
-
-            if (!is_null($request->title)) {
-                $issue->title = $request->title;
-            }
-
-            if (!is_null($request->description)) {
-                $issue->description = $request->description;
-            }
-
-            $issue->save();
-
-            return $this->respondWithSuccess('Issue has been updated successfully', [
-                'issue' => $issue->with('content')->first(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+        $issueDTO = new updateIssueDTO(array_merge($request->all(), ['id' => $id]));
+
+        $content = Content::where('id', $issueDTO->id)->first();
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to create an issue for this content');
+        }
+
+        if ($content->type !== 'newsletter') {
+            return $this->respondBadRequest('Issues can only be created or updated for newletters');
+        }
+
+        $issue = $content->issues()->where('id', $issueDTO->issue_id)->first();
+
+        if (!is_null($request->title)) {
+            $issue->title = $request->title;
+        }
+
+        if (!is_null($request->description)) {
+            $issue->description = $request->description;
+        }
+
+        $issue->save();
+
+        return $this->respondWithSuccess('Issue has been updated successfully', [
+            'issue' => $issue->with('content')->first(),
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}/issues",
+     *      operationId="publishIssue",
+     *      tags={"Content"},
+     *      summary="Publish Issue",
+     *      description="Publish Issue",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Issue has been publish successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function publishIssue(Request $request, $id)
     {
-        try {
-            $validator1 = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'issue_id' => ['required', 'string', 'exists:content_issues,id'],
-            ]);
-
-            if ($validator1->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator1->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->where('user_id', $request->user()->id)->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('You do not have permission to create an issue for this content');
-            }
-
-            if ($content->type !== 'newsletter') {
-                return $this->respondBadRequest('Issues can only be created or updated for newletters');
-            }
-
-            $issue = $content->issues()->where('id', $request->issue_id)->first();
-
-            if ($issue->is_available !== 1) {
-                $issue->is_available = 1;
-                $issue->save();
-                DispatchSubscribersNotificationJob::dispatch([
-                    'content' => $content,
-                ]);
-            }
-
-            return $this->respondWithSuccess('Issue has been published successfully', [
-                'issue' => $issue->with('content')->first(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+        $issueDTO = new publishIssueDTO(array_merge($request->all(), ['id' => $id]));
+
+        $content = Content::where('id', $issueDTO->id)->first();
+
+        if ($content->user_id !== $user->id) {
+            return $this->respondBadRequest('You do not have permission to create an issue for this content');
+        }
+
+        if ($content->type !== 'newsletter') {
+            return $this->respondBadRequest('Issues can only be created or updated for newletters');
+        }
+
+        $issue = $content->issues()->where('id', $issueDTO->issue_id)->first();
+
+        if ($issue->is_available !== 1) {
+            $issue->is_available = 1;
+            $issue->save();
+            DispatchSubscribersNotificationJob::dispatch([
+                'content' => $content,
+            ]);
+        }
+
+        return $this->respondWithSuccess('Issue has been published successfully', [
+            'issue' => $issue->with('content')->first(),
+        ]);
     }
 
     public function show(Request $request, $id)

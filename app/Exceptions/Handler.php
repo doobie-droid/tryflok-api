@@ -4,9 +4,15 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use App\Utils\RestResponse;
+use Illuminate\Auth\AuthenticationException;
 
 class Handler extends ExceptionHandler
 {
+    use RestResponse;
     /**
      * A list of the exception types that are not reported.
      *
@@ -41,6 +47,7 @@ class Handler extends ExceptionHandler
                 'message' => 'The Token has expired',
             ], 401);
         });
+        
 
         $this->renderable(function (\Tymon\JWTAuth\Exceptions\TokenInvalidException $e, $request) {
             return response()->json([
@@ -48,6 +55,35 @@ class Handler extends ExceptionHandler
                 'status_code' => 401,
                 'message' => 'The Token is invalid',
             ], 401);
+        });
+        
+        $this->reportable(function (Throwable $e) {
+            DB::rollBack();
+            Log::error($e);
+        });
+
+        $this->renderable(function (ValidationException $e, $request) {
+            if ($request->is('api/*')) {
+                return $this->respondBadRequest('Invalid or missing input fields', $e->errors());
+            }
+        });
+
+        $this->renderable(function (AuthenticationException $e, $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'status' => false,
+                    'status_code' => 401,
+                    'message' => 'Unauthenticated',
+                ], 401);
+            }
+        });
+
+        $this->renderable(function (Throwable $e, $request) {
+            if ($request->is('api/*')) {
+                DB::rollBack();
+                Log::error($e);
+                return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+            }
         });
     }
 }
