@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
  *      schema="CreateContentRequest"
  * )
  */
-class CreateContentDTO extends DTOAbstract implements DTOInterface
+class UpdateContentDTO extends DTOAbstract implements DTOInterface
 {
     /**
      * @OA\Property(

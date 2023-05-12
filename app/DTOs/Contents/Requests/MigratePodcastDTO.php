@@ -47,7 +47,7 @@ class MigratePodcastDTO extends DTOAbstract implements DTOInterface
     protected function map(array $data): bool
     {
         $this->digiverse_id = $data['digiverse_id'] ?? null;
-        $this->rss_link = $data['rss_link'] ?? null;
+        $this->rss_link = $data['rssLink'] ?? null;
         return true;
     }
 }

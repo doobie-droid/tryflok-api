@@ -25,12 +25,7 @@ class YoutubeMigrateDTO extends DTOAbstract implements DTOInterface
      */
     public $urls;
 
-    /**
-     * ID of the digiverse
-     * @var string
-     * @OA\Property
-     */
-    public $digiverse_id;
+    public $digiverse;
 
     protected function configureValidatorRules(): array
     {
@@ -38,7 +33,6 @@ class YoutubeMigrateDTO extends DTOAbstract implements DTOInterface
             'urls' => ['required'],
             'urls.*.url' => ['required', 'string', new YouTubeUrl],
             'urls.*.price_in_dollars' => ['required', 'numeric', 'min:0', 'max:10000'],
-            'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
         ];
     }
 
@@ -49,8 +43,8 @@ class YoutubeMigrateDTO extends DTOAbstract implements DTOInterface
 
     protected function map(array $data): bool
     {
-        $this->digiverse_id = $data['digiverse_id'] ?? null;
         $this->urls = $data['urls'] ?? null;
+        $this->digiverse = $data['digiverse'] ?? null;
         return true;
     }
 }

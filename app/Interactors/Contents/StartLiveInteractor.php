@@ -5,6 +5,7 @@ namespace App\Interactors\Contents;
 use App\Interactors\InteractorInterface;
 use App\DTOs\DTOInterface;
 use App\Models;
+use App\DTOs\Contents\Requests\StartLiveDTO;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 use Illuminate\Support\Str;
@@ -16,6 +17,10 @@ class StartLiveInteractor implements InteractorInterface
 {
     public static function execute(DTOInterface $dto): mixed
     {
+        if (!($dto instanceof StartLiveDTO)) {
+            throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', StartLiveDTO::class, get_class($dto)));
+        }
+
         $channel = $dto->content->metas()->where('key', 'channel_name')->first();
             if (is_null($channel)) {
                 $channel = $dto->content->metas()->create([
@@ -122,7 +127,7 @@ class StartLiveInteractor implements InteractorInterface
             DispatchNotificationToFollowersJob::dispatch([
                 'notificable_id' => $dto->content->id,
                 'notificable_type' => 'content',
-                'user' => $user->id,
+                'user' => $user,
                 'notifier' => $dto->content->owner,
                 'message' => "@{$user->username} has started a new live",
             ]);

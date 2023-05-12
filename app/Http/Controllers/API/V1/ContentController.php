@@ -11,7 +11,6 @@ use App\Jobs\Assets\UploadResource\Html as UploadHtmlJob;
 use App\Jobs\Content\DispatchDisableLiveUserable as DispatchDisableLiveUserableJob;
 use App\Jobs\Content\DispatchNotificationToFollowers as DispatchNotificationToFollowersJob;
 use App\Jobs\Content\DispatchSubscribersNotification as DispatchSubscribersNotificationJob;
-use App\Jobs\Content\MigrateYoutubeVideo as MigrateYoutubeVideoJob;
 use App\Jobs\Content\MigratePodcastCollection as MigratePodcastJob;
 use App\Jobs\Content\NotifyUserForLikedContent as NotifyUserForLikedContentJob;
 use App\Jobs\Users\NotifyAddedToChallenge as NotifyAddedToChallengeJob;
@@ -47,7 +46,8 @@ use App\DTOs\Contents\Requests\CreateContentDTO;
 use App\Interactors\Contents\UpdateContentInteractor;
 use App\DTOs\Contents\Requests\UpdateContentDTO;
 use App\DTOs\Contents\Requests\AttachMediaToContentDTO;
-use App\DTOs\Contents\Requests\publishIssueDTO;
+use App\DTOs\Contents\Requests\PublishIssueDTO;
+use App\DTOs\Contents\Requests\UpdateIssueDTO;
 use App\DTOs\Contents\Requests\CreateIssueDTO;
 use App\DTOs\Contents\Requests\YoutubeMigrateDTO;
 use App\DTOs\Contents\Requests\VoteOnChallengeDTO;
@@ -55,10 +55,12 @@ use App\DTOs\Contents\Requests\RespondToChallengeDTO;
 use App\DTOs\Contents\Requests\MigratePodcastDTO;
 use App\DTOs\Contents\Requests\ListAssetsDTO;
 use App\DTOs\Contents\Requests\JoinLiveDTO;
+use App\DTOs\Contents\Requests\StartLiveDTO;
 use App\DTOs\Contents\Requests\GetIssuesDTO;
 use App\DTOs\Contents\Requests\ContributeToChallengeDTO;
 use App\Interactors\Contents\ContributeToChallengeInteractor;
 use App\Interactors\Contents\JoinLiveInteractor;
+use App\Interactors\Contents\ListAssetsInteractor;
 use App\Interactors\Contents\ContributeToListAssetsInteractor;
 use App\Interactors\Contents\StartLiveInteractor;
 use App\Interactors\Contents\VoteOnChallengeInteractor;
@@ -66,6 +68,8 @@ use App\Interactors\Contents\YoutubeMigrateInteractor;
 use App\Queries\Contents\ContentQuery;
 use App\Queries\Contents\IssuesQuery;
 use App\Queries\Contents\TrendingContentQuery;
+use App\DTOs\Digiverses\Requests\ListDigiverseDTO;
+use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
 
 class ContentController extends Controller
 {
@@ -690,8 +694,8 @@ class ContentController extends Controller
         }
 
         $content = Content::where('id', $id)
-            ->eagerLoadBaseRelations($user_id)
-            ->eagerLoadSingleContentRelations($user_id)
+            ->eagerLoadBaseRelations($user->id)
+            ->eagerLoadSingleContentRelations($user->id)
             ->first();
         return $this->respondWithSuccess('Content retrieved successfully', [
             'content' => new ContentResource($content),
@@ -1067,18 +1071,32 @@ class ContentController extends Controller
             $limit = $request->query('limit', 10);
 
             $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
 
             $getIssuesDTO = new GetIssuesDTO([
                 'page' => $page,
                 'limit' => $limit,
                 'keyword' => $keyword,
                 'user_id' => $user_id,
-                'content' => $content,
             ]);  
 
-            $issues = IssuesQuery::execute($getIssuesDTO);
+            $issues = $content->issues();
+            if ($request->user()->id !== $content->user_id) {
+                $issues = $issues->where('is_available', 1);
+            }
+
+            $keywords = explode(' ', $getIssuesDTO->keyword);
+            $keywords = array_diff($keywords, ['']);
+
+            if (!empty($keywords)) {
+                $issues = $issues->where(function ($query) use ($keywords) {
+                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
+                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
+                    for ($i = 1; $i < count($keywords); $i++) {
+                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
+                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
+                    }
+                });
+            }
 
             $issues = $issues
                 ->with('content')
@@ -1295,6 +1313,8 @@ class ContentController extends Controller
             return $this->respondBadRequest('Content not found');
         }
 
+        $startLiveDTO = new StartLiveDTO(array_merge($request->all(), ['content' => $content]));
+
         if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
             return $this->respondBadRequest('Live broadcasts can only be started for live content types');
         }
@@ -1303,14 +1323,14 @@ class ContentController extends Controller
             return $this->respondBadRequest('Only the creator can start the live broadcast');
         }
 
-        $startLiveInteractor = StartLiveInteractor::execute($content);
+        $startLiveInteractor = StartLiveInteractor::execute($startLiveDTO);
             
         return $this->respondWithSuccess('Channel started successfully', [
-            'rtc_token' => $startLiveInteractor->rtc_token,
-            'rtm_token' => $startLiveInteractor->rtm_token,
-            'channel_name' => $startLiveInteractor->channel->value,
+            'rtc_token' => $startLiveInteractor['rtc_token'],
+            'rtm_token' => $startLiveInteractor['rtm_token'],
+            'channel_name' => $startLiveInteractor['channel_name'],
             'uid' => 0,
-            'asset' => $startLiveInteractor->asset_url,
+            'asset' => $startLiveInteractor['asset'],
         ]);
     }
 
@@ -1401,16 +1421,21 @@ class ContentController extends Controller
             return $this->respondBadRequest('You cannot join a broadcast that has not been started');
         }
 
-        $joinLiveInteractor = new JoinLiveInteractor($channel);
-        $joinLive = $joinLiveInteractor->execute($joinLiveDTO);
+        $joinLiveDTO = new JoinLiveDTO([
+            'access_token' =>  $access_token,
+            'device_token' => $device_token,
+            'content' => $joinLiveDTO->content,
+            'channel' => $channel,
+        ]);
+        $joinLive = JoinLiveInteractor::execute($joinLiveDTO);
             
         return $this->respondWithSuccess('Channel joined successfully', [
-            'rtc_token' => $joinLive->rtc_token,
-            'rtm_token' => $joinLive->rtm_token,
-            'channel_name' => $channel,
-            'uid' => (int) $joinLive->join_count,
-            'subscribers_count' => (int) $joinLive->join_count,
-            'asset' => $asset_url,
+            'rtc_token' => $joinLive['rtc_token'],
+            'rtm_token' => $joinLive['rtm_token'],
+            'channel_name' => $joinLive['channel'],
+            'uid' => (int) $joinLive['join_count'],
+            'subscribers_count' => (int) $joinLive['join_count'],
+            'asset' => $joinLive['asset_url'],
         ]);
     }
 
@@ -1656,12 +1681,12 @@ class ContentController extends Controller
             return $this->respondBadRequest('You are not permitted to view the assets of this content');
         }
 
-        $assetInteractor = ListAssetsInteractor::execute();
+        $assetInteractor = ListAssetsInteractor::execute($assetsDTO);
      
         return $this->respondWithSuccess('Assets retrieved successfully', [
             'assets' => $content->assets()->with('resolutions')->wherePivot('purpose', 'content-asset')->get(),
-            'cookies' => $assetInteractor->cookies,
-            'cookies_expire' => $assetInteractor->expires,
+            'cookies' => $assetInteractor['cookies'],
+            'cookies_expire' => $assetInteractor['expires'],
         ]);
     }
 
@@ -1707,7 +1732,7 @@ class ContentController extends Controller
 
     public function addViews(Request $request, $id)
     {
-        $content = Content::where('id', $request->id)->first();
+        $content = Content::where('id', $id)->first();
         if(is_null($content)) {
             return $this->respondBadRequest('Content not found');
         }
@@ -1946,7 +1971,7 @@ class ContentController extends Controller
     {
         $challengeDTO = new VoteOnChallengeDTO(array_merge($request->all(), ['id' => $id]));
 
-        $content = Content::where('id', $challengeDTO)->first();
+        $content = Content::where('id', $challengeDTO->id)->first();
 
         if ((int) $content->is_challenge !== 1) {
             return $this->respondBadRequest('You can only vote on a challenge');
@@ -2111,8 +2136,12 @@ class ContentController extends Controller
     public function youtubeMigrate(Request $request)
     {
         $user = $request->user();
-        $youtubeDTO = new YoutubeMigrateDTO($request->all());
-        $digiverse = Collection::where('id', $youtubeDTO->digiverse_id)->where('type', 'digiverse')->first();
+        $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
+        if(is_null($digiverse)) {
+            return $this->respondBadRequest('Target digiverse not found');
+        }
+
+        $youtubeDTO = new YoutubeMigrateDTO(array_merge($request->all(), ['digiverse' => $digiverse]));
 
         if ($digiverse->user_id !== $user->id) {
             return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
@@ -2182,19 +2211,19 @@ class ContentController extends Controller
             return $this->respondBadRequest("This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.");
         }
 
-        $podcast_exists = PodcastModel::where('rss_link', $podcastDTO->rssLink)->first();
+        $podcast_exists = PodcastModel::where('rss_link', $podcastDTO->rss_link)->first();
         if ($podcast_exists) {
             return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT");
         }
 
         $client = new GuzzleClient;
-        $response = $client->get($podcastDTO->rssLink);
+        $response = $client->get($podcastDTO->rss_link);
         $headers = $response->getHeaders();
 
         foreach ($headers as $name => $value) {
             if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
                 MigratePodcastJob::dispatch([
-                    'rssLink' => $podcastDTO->rssLink,
+                    'rssLink' => $podcastDTO->rss_link,
                     'digiverse' => $digiverse,
                     'user' => $user,
                 ]);
@@ -2258,17 +2287,17 @@ class ContentController extends Controller
 
         //check if the user has liked the content already
         $contentLike = ContentLike::where('content_id', $id)
-            ->where('user_id', $user_id)
+            ->where('user_id', $user->id)
             ->first();
 
         if (is_null($contentLike)) //user has not liked the content before; create
         {
             ContentLike::create([
-                'user_id' => $user_id,
+                'user_id' => $user->id,
                 'content_id' => $id,
             ]);
         }
-        $content = Content::where('id', $id)->eagerLoadBaseRelations($user_id)->eagerLoadSingleContentRelations()->first();
+        $content = Content::where('id', $id)->eagerLoadBaseRelations($user->id)->eagerLoadSingleContentRelations()->first();
 
         $likee = User::where('id', $content->user_id)->first();
         NotifyUserForLikedContentJob::dispatch([
@@ -2333,11 +2362,11 @@ class ContentController extends Controller
             return $this->respondBadRequest("Content not found");
         }
 
-        $contentLike = ContentLike::where('user_id', $user_id)->first();
+        $contentLike = ContentLike::where('user_id', $user->id)->first();
         if (!is_null($contentLike)) {
-            $contentLike->where('user_id', $user_id)->delete();
+            $contentLike->where('user_id', $user->id)->delete();
         }
-        $content = Content::where('id', $id)->eagerLoadBaseRelations($user_id)->eagerLoadSingleContentRelations()->first();
+        $content = Content::where('id', $id)->eagerLoadBaseRelations($user->id)->eagerLoadSingleContentRelations()->first();
 
         return $this->respondWithSuccess('You have unliked this content', [
             'content' => new ContentResource($content),

@@ -3,12 +3,13 @@
 namespace App\Interactors\Contents;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Collections\Requests\YoutubeMigrateDTO;
+use App\DTOs\Contents\Requests\YoutubeMigrateDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 use Illuminate\Support\Str;
+use App\Jobs\Content\MigrateYoutubeVideo as MigrateYoutubeVideoJob;
 
 class YoutubeMigrateInteractor implements InteractorInterface
 {

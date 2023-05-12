@@ -36,7 +36,7 @@ class TrendingContentQuery implements QueryInterface {
         $contents = self::filter_by_creators($contents, $dto->creators);
         $contents = self::types($contents, $dto->types);
         $contents = self::active_live_content($contents, $dto->active_live_content);
-        $contents = self::challenge_only($contents, $dto->challenge_only);
+        $contents = self::filter_by_challenge_only($contents, $dto->challenge_only);
 
         return $contents;
     }
@@ -76,7 +76,7 @@ class TrendingContentQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function types(Builder $builder, string $types): Builder
+    private static function types(Builder $builder, array $types): Builder
     {
         if (!empty($types)) {
             $builder = $builder->whereIn('type', $types);

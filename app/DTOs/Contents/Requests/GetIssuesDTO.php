@@ -1,6 +1,6 @@
 <?php
 
-namespace App\DTOs\Digiverses\Requests;
+namespace App\DTOs\Contents\Requests;
 
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
@@ -16,7 +16,7 @@ use App\Constants\Constants;
  *      schema="ListDigiverseRequest"
  * )
  */
-class ListDigiverseDTO extends DTOAbstract implements DTOInterface
+class GetIssuesDTO extends DTOAbstract implements DTOInterface
 {
     /**
      * page to search

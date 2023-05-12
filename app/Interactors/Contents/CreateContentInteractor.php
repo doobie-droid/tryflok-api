@@ -3,7 +3,7 @@
 namespace App\Interactors\Contents;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Collections\Requests\CreateContentDTO;
+use App\DTOs\Contents\Requests\CreateContentDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
@@ -32,7 +32,7 @@ class CreateContentInteractor implements InteractorInterface
             $is_challenge = 1;
         }
 
-            $content = Content::create([
+            $content = Models\Content::create([
                 'title' => $dto->title,
                 'description' => $dto->description,
                 'user_id' => $user->id,
@@ -99,7 +99,7 @@ class CreateContentInteractor implements InteractorInterface
 
     private static function addCover($content, $cover_asset_id)
     {
-        if (!is_null($cover_asset_id) && array_key_exists('asset_id', $cover_asset_id)) {
+        if (!is_null($cover_asset_id)) {
             $content->cover()->attach($cover_asset_id, [
                 'id' => Str::uuid(),
                 'purpose' => 'cover',

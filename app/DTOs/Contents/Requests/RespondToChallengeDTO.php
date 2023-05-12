@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
  *      schema="RespondToChallengeRequest"
  * )
  */
-class RespondToCallengeDTO extends DTOAbstract implements DTOInterface
+class RespondToChallengeDTO extends DTOAbstract implements DTOInterface
 {
     /**
      * action to be taken,

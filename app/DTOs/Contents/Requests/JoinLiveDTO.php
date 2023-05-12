@@ -39,6 +39,7 @@ class JoinLiveDTO extends DTOAbstract implements DTOInterface
      * )
      */
     public $content;
+    public $channel;
 
     protected function configureValidatorRules(): array
     {
@@ -57,6 +58,8 @@ class JoinLiveDTO extends DTOAbstract implements DTOInterface
     {
         $this->access_token = $data['access_token'] ?? null;
         $this->device_token = $data['device_token'] ?? null;
+        $this->content = $data['content'] ?? null;
+        $this->channel = $data['channel'] ?? null;
         return true;
     }
 }

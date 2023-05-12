@@ -3,7 +3,7 @@
 namespace App\Interactors\Contents;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Collections\Requests\JoinLiveDTO;
+use App\DTOs\Contents\Requests\JoinLiveDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
@@ -12,13 +12,6 @@ use Illuminate\Support\Str;
 
 class JoinLiveInteractor implements InteractorInterface
 {
-    private $channel;
-
-    public function __construct($channel)
-    {
-        $this->channel = $channel;
-    }
-
     public static function execute(DTOInterface $dto): mixed
     {
         if (!($dto instanceof JoinLiveDTO)) {
@@ -53,17 +46,17 @@ class JoinLiveInteractor implements InteractorInterface
         $websocket_client = new \WebSocket\Client(config('services.websocket.url'));
         $websocket_client->text(json_encode([
             'event' => 'app-update-rtm-channel-subscribers-count',
-            'channel_name' => $this->channel->value,
+            'channel_name' => $dto->channel->value,
             'subscribers_count' => (int) $join_count->value,
             'source_type' => 'app',
         ]));
         $websocket_client->text(json_encode([
             'event' => 'app-sign-out-other-devices',
-            'channel_name' => $this->channel->value,
+            'channel_name' => $dto->channel->value,
             'source_type' => 'app',
-            'access_token' => $access_token,
-            'device_token' => $device_token,
-            'user_id' => $user_id
+            'access_token' => $dto->access_token,
+            'device_token' => $dto->device_token,
+            'user_id' => $user->id
         ]));
         $websocket_client->close();
 
@@ -76,17 +69,23 @@ class JoinLiveInteractor implements InteractorInterface
         $channel_model = $dto->content->metas()->where('key', 'channel_name')->first();
         $channel = $channel_model->value;
 
-        if ($content->live_provider == 'agora') {
+        if ($dto->content->live_provider == 'agora') {
             $rtc_token_model = $dto->content->metas()->where('key', 'rtc_token')->first();
             $rtc_token = $rtc_token_model->value;
             $rtm_token_model = $dto->content->metas()->where('key', 'rtm_token')->first();
             $rtm_token = $rtm_token_model->value;
         }
-        if ($content->live_provider == 'youtube') {
+        if ($dto->content->live_provider == 'youtube') {
             $asset = $dto->content->assets()->wherePivot('purpose', 'content-asset')->first();
             $asset_url = $asset->url;
         }
         
-        return ['rtc_token' => $rtc_token, 'rtm_token' => $rtm_token, 'join_count' => $join_count];
+        return [
+            'rtc_token' => $rtc_token, 
+            'rtm_token' => $rtm_token, 
+            'join_count' => $join_count,
+            'channel' => $channel,
+            'asset_url' => $asset_url,
+        ];
     }
 }

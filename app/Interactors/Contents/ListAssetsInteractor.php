@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cookie;
 
 class ListAssetsInteractor implements InteractorInterface
 {
-    public static function execute(): mixed
+    public static function execute(DTOInterface $dto): mixed
     {
         // get signed cookies
         $cloudFrontClient = new CloudFrontClient([

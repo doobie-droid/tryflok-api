@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
  *      schema="VoteOnChallengeRequest"
  * )
  */
-class VoteOnCallengeDTO extends DTOAbstract implements DTOInterface
+class VoteOnChallengeDTO extends DTOAbstract implements DTOInterface
 {
     /**
      * ID of the user,
@@ -32,11 +32,13 @@ class VoteOnCallengeDTO extends DTOAbstract implements DTOInterface
      * )
      */
     public $content;
+    public $id;
 
     protected function configureValidatorRules(): array
     {
         return [
             'contestant' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
+            'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL']
         ];
     }
 
@@ -49,6 +51,7 @@ class VoteOnCallengeDTO extends DTOAbstract implements DTOInterface
     {
         $this->content = $data['content'] ?? null;
         $this->contestant = $data['contestant'] ?? null;
+        $this->id = $data['id'] ?? null;
         return true;
     }
 }

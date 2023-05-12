@@ -3,7 +3,7 @@
 namespace App\Interactors\Contents;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Collections\Requests\UpdateContentDTO;
+use App\DTOs\Contents\Requests\UpdateContentDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
