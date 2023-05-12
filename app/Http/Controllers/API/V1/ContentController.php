@@ -40,7 +40,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
-use App\Rules\YoutubeUrl;
 use App\Models\Podcast as PodcastModel;
 use Verdant\XML2Array;
 use App\Interactors\Contents\CreateContentInteractor;
@@ -50,6 +49,19 @@ use App\DTOs\Contents\Requests\UpdateContentDTO;
 use App\DTOs\Contents\Requests\AttachMediaToContentDTO;
 use App\DTOs\Contents\Requests\publishIssueDTO;
 use App\DTOs\Contents\Requests\CreateIssueDTO;
+use App\DTOs\Contents\Requests\YoutubeMigrateDTO;
+use App\DTOs\Contents\Requests\VoteOnChallengeDTO;
+use App\DTOs\Contents\Requests\RespondToChallengeDTO;
+use App\DTOs\Contents\Requests\MigratePodcastDTO;
+use App\DTOs\Contents\Requests\ListAssetsDTO;
+use App\DTOs\Contents\Requests\JoinLiveDTO;
+use App\DTOs\Contents\Requests\ContributeToChallengeDTO;
+use App\Interactors\Contents\ContributeToChallengeInteractor;
+use App\Interactors\Contents\JoinLiveInteractor;
+use App\Interactors\Contents\ContributeToListAssetsInteractor;
+use App\Interactors\Contents\StartLiveInteractor;
+use App\Interactors\Contents\VoteOnChallengeInteractor;
+use App\Interactors\Contents\YoutubeMigrateInteractor;
 
 class ContentController extends Controller
 {
@@ -621,68 +633,134 @@ class ContentController extends Controller
         ]);
     }
 
+    /**
+     * @OA\Get(
+     *      path="/contents/{id}",
+     *      operationId="showContent",
+     *      tags={"Content"},
+     *      summary="Show Content",
+     *      description="Show Content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function show(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $content = Content::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->eagerLoadSingleContentRelations($user_id)
-                ->first();
-            return $this->respondWithSuccess('Content retrieved successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        $content = Content::where('id', $id)
+            ->eagerLoadBaseRelations($user_id)
+            ->eagerLoadSingleContentRelations($user_id)
+            ->first();
+        return $this->respondWithSuccess('Content retrieved successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="/contents/{id}/insights",
+     *      operationId="GetContentInsights",
+     *      tags={"Content"},
+     *      summary="Get Content Insights",
+     *      description="Get Content Insights",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Insights retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function getContentInsights(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-
-            if ($request->user()->id !== $content->user_id) {
-                return $this->respondBadRequest('Only owner of content can view this information');
-            }
-
-            return $this->respondWithSuccess('Insights retrieved successfully', [
-                'all_time_views' => $content->views()->count(),
-                'year_views' => $content->views()->whereDate('created_at', '>=', now()->startOfYear())->count(),
-                'month_views' => $content->views()->whereDate('created_at', '>=', now()->startOfMonth())->count(),
-                'day_views' => $content->views()->whereDate('created_at', '=', today())->count(),
-                'all_time_sales' => $content->revenues()->where('revenue_from', 'sale')->count(),
-                'year_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', now()->startOfYear())->count(),
-                'month_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', now()->startOfMonth())->count(),
-                'day_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', today())->count(),
-                'subscribers' => $content->subscribers()->count(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        if ($request->user()->id !== $content->user_id) {
+            return $this->respondBadRequest('Only owner of content can view this information');
+        }
+
+        return $this->respondWithSuccess('Insights retrieved successfully', [
+            'all_time_views' => $content->views()->count(),
+            'year_views' => $content->views()->whereDate('created_at', '>=', now()->startOfYear())->count(),
+            'month_views' => $content->views()->whereDate('created_at', '>=', now()->startOfMonth())->count(),
+            'day_views' => $content->views()->whereDate('created_at', '=', today())->count(),
+            'all_time_sales' => $content->revenues()->where('revenue_from', 'sale')->count(),
+            'year_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', now()->startOfYear())->count(),
+            'month_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', now()->startOfMonth())->count(),
+            'day_sales' => $content->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', today())->count(),
+            'subscribers' => $content->subscribers()->count(),
+        ]);
     }
 
     public function listTrending(Request $request)
@@ -1024,749 +1102,951 @@ class ContentController extends Controller
         }
     }
 
+    /**
+     * @OA\Get(
+     *      path="/contents/issues/{id}",
+     *      operationId="GetSingleIssue",
+     *      tags={"Content"},
+     *      summary="Get Single Issue",
+     *      description="Get Single Issue",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Issue retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function getSingleIssue(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:content_issues,id'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $issue = ContentIssue::where('id', $id)->first();
-            return $this->respondWithSuccess('Issue retrieved successfully', [
-                'issue' => new ContentIssueResource($issue->with('content')->first()),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $issue = ContentIssue::where('id', $id)->first();
+        if(is_null($issue)) {
+            return $this->respondBadRequest("Content Issue not found");
         }
+        return $this->respondWithSuccess('Issue retrieved successfully', [
+            'issue' => new ContentIssueResource($issue->with('content')->first()),
+        ]);
     }
+
+        /**
+     * @OA\Post(
+     *      path="/contents/{id}/subscription",
+     *      operationId="SubscribeToContent",
+     *      tags={"Content"},
+     *      summary="Subscribe to content",
+     *      description="Subscribe to content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have been successfully subscribed",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function subscribeToContent(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-            $content->subscribers()->syncWithoutDetaching([
-                $request->user()->id => [
-                    'id' => Str::uuid(),
-                ],
-            ]);
-            return $this->respondWithSuccess('You have been successfully subscribed');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
         }
+
+        $content->subscribers()->syncWithoutDetaching([
+            $request->user()->id => [
+                'id' => Str::uuid(),
+            ],
+        ]);
+        return $this->respondWithSuccess('You have been successfully subscribed');
     }
+
+    /**
+     * @OA\Delete(
+     *      path="/contents/{id}/subscription",
+     *      operationId="UnsubscribeToContent",
+     *      tags={"Content"},
+     *      summary="Unsubscribe from content",
+     *      description="Unsubscribe from content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have successfully unsubscribed",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function unsubscribeFromContent(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-            $content->subscribers()->detach([$request->user()->id]);
-            return $this->respondWithSuccess('You have successfully unsubscribed');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
         }
+        $content->subscribers()->detach([$request->user()->id]);
+        return $this->respondWithSuccess('You have successfully unsubscribed');
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/{id}/live'",
+     *      operationId="StartLive",
+     *      tags={"Content"},
+     *      summary="Start Live",
+     *      description="Start Live",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Channel started successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function startLive(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-            if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
-                return $this->respondBadRequest('Live broadcasts can only be started for live content types');
-            }
-
-            if ($content->user_id !== $request->user()->id) {
-                return $this->respondBadRequest('Only the creator can start the live broadcast');
-            }
-
-            $channel = $content->metas()->where('key', 'channel_name')->first();
-            if (is_null($channel)) {
-                $channel = $content->metas()->create([
-                    'key' => 'channel_name',
-                    'value' => "{$content->id}-" . date('Ymd'),
-                ]);
-            }
-            if ($content->live_provider == 'agora') {
-                $rtc_token = $content->metas()->where('key', 'rtc_token')->first();
-                if (is_null($rtc_token)) {
-                    $rtc_token = $content->metas()->create([
-                        'key' => 'rtc_token',
-                        'value' => '',
-                    ]);
-                }
-                $rtm_token = $content->metas()->where('key', 'rtm_token')->first();
-                if (is_null($rtm_token)) {
-                    $rtm_token = $content->metas()->create([
-                        'key' => 'rtm_token',
-                        'value' => '',
-                    ]);
-                }
-                $join_count = $content->metas()->where('key', 'join_count')->first();
-                if (is_null($join_count)) {
-                    $join_count = $content->metas()->create([
-                        'key' => 'join_count',
-                        'value' => 0,
-                    ]);
-                }
-            }
-
-            //ensure that the live has not been started before
-            if ($content->live_status === 'active') {
-                $rtc_token = '';
-                $rtm_token = '';
-                $channel = '';
-                $asset_url = '';
-
-                $channel_model = $content->metas()->where('key', 'channel_name')->first();
-                $channel = $channel_model->value;
-
-                if ($content->live_provider == 'agora') {
-                    $rtc_token_model = $content->metas()->where('key', 'rtc_token')->first();
-                    $rtc_token = $rtc_token_model->value;
-                    $rtm_token_model = $content->metas()->where('key', 'rtm_token')->first();
-                    $rtm_token = $rtm_token_model->value;
-                }
-                if ($content->live_provider == 'youtube') {
-                    $asset = $content->assets()->wherePivot('purpose', 'content-asset')->first();
-                    $asset_url = $asset->url;
-                }
-                return $this->respondWithSuccess('Channel started successfully', [
-                    'rtc_token' => $rtc_token,
-                    'rtm_token' => $rtm_token,
-                    'channel_name' => $channel,
-                    'uid' => 0,
-                    'asset' => $asset_url,
-                ]);
-            }
-
-            if ($content->live_provider == 'agora') {
-                $rtc_token_model = $content->metas()->where('key', 'rtc_token')->first();
-                $rtc_token = $rtc_token_model->value;
-                $rtm_token_model = $content->metas()->where('key', 'rtm_token')->first();
-                $rtm_token = $rtm_token_model->value;
-
-                $rtc_token = $rtc_token_model;
-                $rtm_token = $rtm_token_model;
-                $asset_url = '';
-
-                $expires = time() + (24 * 60 * 60); // let token last for 24hrs
-                $agora_rtc_token = AgoraRtcToken::buildTokenWithUid(config('services.agora.id'), config('services.agora.certificate'), $channel->value, 0, AgoraRtcToken::ROLE_PUBLISHER, $expires);
-
-                $agora_rtm_token = AgoraRtmToken::buildToken(config('services.agora.id'), config('services.agora.certificate'), $channel->value, 0, AgoraRtmToken::ROLE_RTM_USER, $expires);
-
-                $rtc_token->value = $agora_rtc_token;
-                $rtc_token->save();
-
-                $rtm_token->value = $agora_rtm_token;
-                $rtm_token->save();
-
-                $join_count->value = 1;
-                $join_count->save();
-            }
-
-            if ($content->live_provider == 'youtube') {
-                $asset = $content->assets()->wherePivot('purpose', 'content-asset')->first();
-                $asset_url = $asset->url;
-                $rtc_token = '';
-                $rtm_token = '';
-            }
-
-            if ($content->live_provider == 'agora') {
-                $asset_url = '';
-                $rtc_token = $rtc_token->value;
-                $rtm_token = $rtm_token->value;
-            }
-
-            $content->live_status = 'active';
-            $content->scheduled_date = now();
-            $content->save();
-
-            DispatchNotificationToFollowersJob::dispatch([
-                'notificable_id' => $content->id,
-                'notificable_type' => 'content',
-                'user' => $request->user(),
-                'notifier' => $content->owner,
-                'message' => "@{$request->user()->username} has started a new live",
-            ]);
-
-            return $this->respondWithSuccess('Channel started successfully', [
-                'rtc_token' => $rtc_token,
-                'rtm_token' => $rtm_token,
-                'channel_name' => $channel->value,
-                'uid' => 0,
-                'asset' => $asset_url,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
+            return $this->respondBadRequest('Live broadcasts can only be started for live content types');
+        }
+
+        if ($content->user_id !== $request->user()->id) {
+            return $this->respondBadRequest('Only the creator can start the live broadcast');
+        }
+
+        $startLiveInteractor = StartLiveInteractor::execute($content);
+            
+        return $this->respondWithSuccess('Channel started successfully', [
+            'rtc_token' => $startLiveInteractor->rtc_token,
+            'rtm_token' => $startLiveInteractor->rtm_token,
+            'channel_name' => $startLiveInteractor->channel->value,
+            'uid' => 0,
+            'asset' => $startLiveInteractor->asset_url,
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}/live'",
+     *      operationId="JoinLive",
+     *      tags={"Content"},
+     *      summary="Join Live",
+     *      description="Join Live",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Channel joined successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function joinLive(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'access_token' => ['sometimes', 'string', 'exists:anonymous_purchases,access_token'],
-                'device_token' => ['sometimes', 'string'],
-            ]);
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
+        }
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $joinLiveDTO = new JoinLiveDTO(array_merge($request->all(), ['content' => $content]));
 
-            $content = Content::where('id', $id)->first();
-            if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
-                return $this->respondBadRequest('Live broadcasts can only be joined for live content types');
-            }
+        if ($joinLiveDTO->content->type !== 'live-video' && $joinLiveDTO->content->type !== 'live-audio') {
+            return $this->respondBadRequest('Live broadcasts can only be joined for live content types');
+        }
 
-            $user_id = '';
-            $access_token = '';
-            $device_token = '';
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
+        $user_id = '';
+        $access_token = '';
+        $device_token = '';
 
-            if (!is_null($request->access_token)) {
-                $access_token = $request->access_token;
-            }
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
 
-            if (!is_null($request->device_token)) {
-                $device_token = $request->device_token;
-            }
+        if (!is_null($joinLiveDTO->access_token)) {
+            $access_token = $joinLiveDTO->access_token;
+        }
 
-            if (!$content->isFree() && !$content->userHasPaid($user_id, $access_token) && !($content->user_id == $user_id)) {
-                return $this->respondBadRequest('You do not have access to this live because you have not purchased it');
-            }
+        if (!is_null($joinLiveDTO->device_token)) {
+            $device_token = $joinLiveDTO->device_token;
+        }
 
-            $channel = $content->metas()->where('key', 'channel_name')->first();
-            if ($content->live_provider == 'agora') {
-                $rtc_token = $content->metas()->where('key', 'rtc_token')->first();
-                $rtm_token = $content->metas()->where('key', 'rtm_token')->first();
-                if (is_null($rtc_token) || $rtc_token->value == '' || is_null($rtm_token) || $rtm_token->value == '') {
-                    return $this->respondBadRequest('You cannot join a broadcast that has not been started');
-                }
-            }
+        if (!$joinLiveDTO->content->isFree() && !$joinLiveDTO->content->userHasPaid($user_id, $access_token) && !($joinLiveDTO->content->user_id == $user_id)) {
+            return $this->respondBadRequest('You do not have access to this live because you have not purchased it');
+        }
 
-            if ($content->live_status !== 'active') {
+        $channel = $joinLiveDTO->content->metas()->where('key', 'channel_name')->first();
+        if ($joinLiveDTO->content->live_provider == 'agora') {
+            $rtc_token = $joinLiveDTO->content->metas()->where('key', 'rtc_token')->first();
+            $rtm_token = $joinLiveDTO->content->metas()->where('key', 'rtm_token')->first();
+            if (is_null($rtc_token) || $rtc_token->value == '' || is_null($rtm_token) || $rtm_token->value == '') {
                 return $this->respondBadRequest('You cannot join a broadcast that has not been started');
             }
-
-            if ($user_id !== '') {
-                $content->subscribers()->syncWithoutDetaching([
-                    $request->user()->id => [
-                        'id' => Str::uuid(),
-                    ],
-                ]);
-            }
-
-            if ($user_id == '') {
-                $content->anonymousSubscribers()->syncWithoutDetaching([
-                    $request->access_token => [
-                        'id' => Str::uuid(),
-                    ],
-                ]);
-            }
-
-            $join_count = $content->metas()->where('key', 'join_count')->first();
-            $uid = $join_count->value;
-            $join_count->value = (int) $join_count->value + 1;
-            $join_count->save();
-            $expires = time() + (24 * 60 * 60); // let token last for 24hrs
-            // $token = AgoraRtcToken::buildTokenWithUid(env('AGORA_APP_ID'), env('AGORA_APP_CERTIFICATE'), $channel->value, $uid, AgoraRtcToken::ROLE_ATTENDEE, $expires);
-            // $subscribers_count = $content->subscribers()->count();
-            $websocket_client = new \WebSocket\Client(config('services.websocket.url'));
-            $websocket_client->text(json_encode([
-                'event' => 'app-update-rtm-channel-subscribers-count',
-                'channel_name' => $channel->value,
-                'subscribers_count' => (int) $join_count->value,
-                'source_type' => 'app',
-            ]));
-            $websocket_client->text(json_encode([
-                'event' => 'app-sign-out-other-devices',
-                'channel_name' => $channel->value,
-                'source_type' => 'app',
-                'access_token' => $access_token,
-                'device_token' => $device_token,
-                'user_id' => $user_id
-            ]));
-            $websocket_client->close();
-
-            $rtc_token = '';
-            $rtm_token = '';
-            $channel = '';
-            $join_count = '';
-            $asset_url = '';
-
-            $channel_model = $content->metas()->where('key', 'channel_name')->first();
-            $channel = $channel_model->value;
-
-            if ($content->live_provider == 'agora') {
-                $rtc_token_model = $content->metas()->where('key', 'rtc_token')->first();
-                $rtc_token = $rtc_token_model->value;
-                $rtm_token_model = $content->metas()->where('key', 'rtm_token')->first();
-                $rtm_token = $rtm_token_model->value;
-            }
-            if ($content->live_provider == 'youtube') {
-                $asset = $content->assets()->wherePivot('purpose', 'content-asset')->first();
-                $asset_url = $asset->url;
-            }
-
-            return $this->respondWithSuccess('Channel joined successfully', [
-                'rtc_token' => $rtc_token,
-                'rtm_token' => $rtm_token,
-                'channel_name' => $channel,
-                'uid' => (int) $join_count,
-                'subscribers_count' => (int) $join_count,
-                'asset' => $asset_url,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+
+        if ($joinLiveDTO->content->live_status !== 'active') {
+            return $this->respondBadRequest('You cannot join a broadcast that has not been started');
+        }
+
+        $joinLiveInteractor = new JoinLiveInteractor($channel);
+        $joinLive = $joinLiveInteractor->execute($joinLiveDTO);
+            
+        return $this->respondWithSuccess('Channel joined successfully', [
+            'rtc_token' => $joinLive->rtc_token,
+            'rtm_token' => $joinLive->rtm_token,
+            'channel_name' => $channel,
+            'uid' => (int) $joinLive->join_count,
+            'subscribers_count' => (int) $joinLive->join_count,
+            'asset' => $asset_url,
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}/leave-live",
+     *      operationId="LeaveLive",
+     *      tags={"Content"},
+     *      summary="Leave Live",
+     *      description="Leave Live",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Channel left successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function leaveLive(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-            if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
-                return $this->respondBadRequest('Live broadcasts can only be left for live content types');
-            }
-            $content->subscribers()->detach([$request->user()->id]);
-
-            return $this->respondWithSuccess('Channel left successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
+            return $this->respondBadRequest('Live broadcasts can only be left for live content types');
+        }
+        $content->subscribers()->detach([$request->user()->id]);
+
+        return $this->respondWithSuccess('Channel left successfully');
     }
+
+    /**
+     * @OA\Delete(
+     *      path="/contents/{id}/live",
+     *      operationId="EndLive",
+     *      tags={"Content"},
+     *      summary="End Live",
+     *      description="End Live",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Channel ended successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function endLive(Request $request, $id)
     {
-        try {
-            $validator = Validator::make([
-                'id' => $id,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-            if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
-                return $this->respondBadRequest('Live broadcasts can only be ended for live content types');
-            }
-
-            if ($content->user_id !== $request->user()->id) {
-                return $this->respondBadRequest('Only the creator can start the live broadcast');
-            }
-
-            if ($content->live_status !== 'active') {
-                return $this->respondWithSuccess('Channel ended successfully');
-            }
-
-            $content->live_status = 'ended';
-            $content->live_ended_at = now();
-            $content->save();
-
-            DispatchDisableLiveUserableJob::dispatch([
-                'live_content' => $content,
-            ]);
-            return $this->respondWithSuccess('Channel ended successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        if ($content->type !== 'live-video' && $content->type !== 'live-audio') {
+            return $this->respondBadRequest('Live broadcasts can only be ended for live content types');
+        }
+
+        if ($content->user_id !== $request->user()->id) {
+            return $this->respondBadRequest('Only the creator can start the live broadcast');
+        }
+
+        if ($content->live_status !== 'active') {
+            return $this->respondWithSuccess('Channel ended successfully');
+        }
+
+        $content->live_status = 'ended';
+        $content->live_ended_at = now();
+        $content->save();
+
+        DispatchDisableLiveUserableJob::dispatch([
+            'live_content' => $content,
+        ]);
+        return $this->respondWithSuccess('Channel ended successfully');
     }
+
+     /**
+     * @OA\Get(
+     *      path="/contents/{id}/reviews",
+     *      operationId="ListReviews",
+     *      tags={"Content"},
+     *      summary="List Reviews",
+     *      description="List Reviews",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Reviews retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listReviews(Request $request, $id)
     {
-        try {
-            $content = Content::where('id', $id)->first();
-            if (is_null($content)) {
-                return $this->respondBadRequest('Invalid content ID supplied');
-            }
-            $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
-            $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
-            if ($limit > Constants::MAX_ITEMS_LIMIT) {
-                $limit = Constants::MAX_ITEMS_LIMIT;
-            }
-
-            $reviews = $content->reviews()->with('user', 'user.profile_picture', 'user.roles')->orderBy('created_at', 'desc')->paginate($limit, ['*'], 'page', $page);
-            return $this->respondWithSuccess('Reviews retrieved successfully', [
-                'reviews' => $reviews,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+        $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
+        $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
+        if ($limit > Constants::MAX_ITEMS_LIMIT) {
+            $limit = Constants::MAX_ITEMS_LIMIT;
+        }
+
+        $reviews = $content->reviews()->with('user', 'user.profile_picture', 'user.roles')->orderBy('created_at', 'desc')->paginate($limit, ['*'], 'page', $page);
+        return $this->respondWithSuccess('Reviews retrieved successfully', [
+            'reviews' => $reviews,
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="/contents/{id}/assets",
+     *      operationId="ListAssets",
+     *      tags={"Content"},
+     *      summary="List Assets",
+     *      description="List Assets",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Assets retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listAssets(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'access_token' => ['sometimes', 'string', 'exists:anonymous_purchases,access_token']
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $access_token = $request->query('access_token', 1);
-
-            $content = Content::where('id', $id)->first();
-
-            if (!$content->isFree() && !$content->userHasPaid($user_id, $access_token) && !($content->user_id == $user_id)) {
-                return $this->respondBadRequest('You are not permitted to view the assets of this content');
-            }
-            // get signed cookies
-            $cloudFrontClient = new CloudFrontClient([
-                'profile' => 'default',
-                'version' => '2014-11-06',
-                'region' => 'us-east-1',
-            ]);
-
-            $expires = time() + (2 * 60 * 60); //2 hours from now(in seconds)
-            $resource = config('flok.private_media_url') . '/*';
-            $policy = <<<POLICY
-                        {
-                            "Statement": [
-                                {
-                                    "Resource": "{$resource}",
-                                    "Condition": {
-                                        "DateLessThan": {"AWS:EpochTime": {$expires}}
-                                    }
-                                }
-                            ]
-                        }
-                        POLICY;
-            $result = $cloudFrontClient->getSignedCookie([
-                'policy' => $policy,
-                'private_key' => base64_decode(config('services.cloudfront.private_key')),
-                'key_pair_id' => config('services.cloudfront.key_id'),
-            ]);
-            $cookies = '';
-            foreach ($result as $key => $value) {
-                $cookies = $cookies . $key . '=' . $value . ';';
-                $secure = true;
-                $path = '/';
-                $domain = '.tryflok.com';
-                $time_in_minutes = 2 * 60;
-                Cookie::queue($key, $value, $time_in_minutes, $path, $domain, $secure);
-            }
-            return $this->respondWithSuccess('Assets retrieved successfully', [
-                'assets' => $content->assets()->with('resolutions')->wherePivot('purpose', 'content-asset')->get(),
-                'cookies' => $cookies,
-                'cookies_expire' => $expires,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        $assetsDTO = new ListAssetsDTO($request->all());
+
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
+
+        $access_token = $request->query('access_token', 1);
+
+        if (!$content->isFree() && !$content->userHasPaid($user_id, $access_token) && !($content->user_id == $user_id)) {
+            return $this->respondBadRequest('You are not permitted to view the assets of this content');
+        }
+
+        $assetInteractor = ListAssetsInteractor::execute();
+     
+        return $this->respondWithSuccess('Assets retrieved successfully', [
+            'assets' => $content->assets()->with('resolutions')->wherePivot('purpose', 'content-asset')->get(),
+            'cookies' => $assetInteractor->cookies,
+            'cookies_expire' => $assetInteractor->expires,
+        ]);
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/{id}/views",
+     *      operationId="AddViews",
+     *      tags={"Content"},
+     *      summary="Add Views",
+     *      description="Add Views",
+     *      @OA\Response(
+     *          response=200,
+     *          description="View recorded successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function addViews(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = null;
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $content = Content::where('id', $id)->first();
-
-            $content->views()->create([
-                'user_id' => $user_id,
-            ]);
-
-            $content = $content
-                ->eagerLoadBaseRelations()
-                ->first();
-
-            return $this->respondWithSuccess('View recorded successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
+
+        $content->views()->create([
+            'user_id' => $user_id,
+        ]);
+
+        $content = $content->eagerLoadBaseRelations()->first();
+
+        return $this->respondWithSuccess('View recorded successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}/respond-to-challenge",
+     *      operationId="RespondToChallenge",
+     *      tags={"Content"},
+     *      summary="Respond To Challenge",
+     *      description="Respond To Challenge",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Your response has been recorded successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function respondToChallenge(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'action' => ['required', 'string', 'in:accept,decline'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-
-            $contestant = $content->challengeContestants()->where('user_id', $request->user()->id)->first();
-            if (is_null($contestant)) {
-                return $this->respondBadRequest('You cannot respond to this challenge because you are not a contestant');
-            }
-
-            switch ($request->action) {
-                case 'accept':
-                    $contestant->status = 'accepted';
-                    $contestant->save();
-                    NotifyChallengeResponseJob::dispatch($content, $request->user(), $contestant->status);
-                    break;
-                case 'decline':
-                    $contestant->status = 'declined';
-                    $contestant->save();
-                    NotifyChallengeResponseJob::dispatch($content, $request->user(), $contestant->status);
-                    break;
-            }
-
-            $content = $content
-                ->eagerLoadBaseRelations()
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('Your response has been recorded successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        $challengeDTO = new RespondToChallengeDTO($request->all());
+
+        $contestant = $content->challengeContestants()->where('user_id', $request->user()->id)->first();
+        if (is_null($contestant)) {
+            return $this->respondBadRequest('You cannot respond to this challenge because you are not a contestant');
+        }
+
+        switch ($challengeDTO->action) {
+            case 'accept':
+                $contestant->status = 'accepted';
+                $contestant->save();
+                NotifyChallengeResponseJob::dispatch($content, $request->user(), $contestant->status);
+                break;
+            case 'decline':
+                $contestant->status = 'declined';
+                $contestant->save();
+                NotifyChallengeResponseJob::dispatch($content, $request->user(), $contestant->status);
+                break;
+        }
+
+        $content = $content->eagerLoadBaseRelations()->eagerLoadSingleContentRelations()->first();
+
+        return $this->respondWithSuccess('Your response has been recorded successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="/contents/{id}/contribute-to-challenge",
+     *      operationId="ContributeToChallenge",
+     *      tags={"Content"},
+     *      summary="Contribute To Challenge",
+     *      description="Contribute To Challenge",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Your contribution has been recorded successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function contributeToChallenge(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'amount' => ['required', 'integer'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $content = Content::where('id', $id)->first();
-
-            if ((int) $content->is_challenge !== 1) {
-                return $this->respondBadRequest('You can only contribute to a challenge');
-            }
-
-            $user = $request->user();
-
-            $all_contestants_accepted = true;
-            foreach ($content->challengeContestants as $contestant) {
-                if ($contestant->status !== 'accepted') {
-                    $all_contestants_accepted = false;
-                    break;
-                }
-            }
-
-            if (!$all_contestants_accepted) {
-                return $this->respondBadRequest('Both contestants need to accept this challenge before you can contribute to it');
-            }
-
-            if ($content->live_status === 'ended') {
-                return $this->respondBadRequest('You cannot contribute to a challenge that has ended');
-            }
-
-            $pot_size = $content->metas()->where('key', 'pot_size')->first();
-            if ((int) $pot_size->value === 0) {
-                return $this->respondBadRequest('You cannot contribute to a challenge with a pot size of 0');
-            }
-
-            $minimum_contribution = $content->metas()->where('key', 'minimum_contribution')->first();
-            $previous_contribution = $content->challengeContributions()->where('user_id', $user->id)->first();
-            $total_contribution_amount = (int) $request->amount;
-            if (!is_null($previous_contribution)) {
-                $total_contribution_amount += (int) $previous_contribution->amount;
-            }
-
-            if ((int) $minimum_contribution->value > (int) $total_contribution_amount) {
-                return $this->respondBadRequest("Contribution amount must be at least {$minimum_contribution->value} Flok Cowries");
-            }
-
-            if ((int) $request->amount > (int) $user->wallet->balance) {
-                return $this->respondBadRequest("You do not have enough Flok Cowries to contribute to this challenge");
-            }
-
-            $new_wallet_balance = bcsub($user->wallet->balance, $request->amount, 2);
-            WalletTransaction::create([
-                'wallet_id' => $user->wallet->id,
-                'amount' => $request->amount,
-                'balance' => $new_wallet_balance,
-                'transaction_type' => 'deduct',
-                'details' => "Withdrawal from wallet to contribute to {$content->title} challenge",
-            ]);
-            $user->wallet->balance = $new_wallet_balance;
-            $user->wallet->save();
-
-            if (!is_null($previous_contribution)) {
-                $previous_contribution->amount = $total_contribution_amount;
-                $previous_contribution->save();
-            } else {
-                $content->challengeContributions()->create([
-                    'user_id' => $user->id,
-                    'amount' => $request->amount,
-                ]);
-            }
-
-            $content = $content
-                ->eagerLoadBaseRelations()
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('Your contribution has been recorded successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $content = Content::where('id', $request->id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
         }
+
+        $challengeDTO = new ContributeToChallengeDTO(array_merge($request->all(), ['content' => $content]));
+
+        if ((int) $challengeDTO->content->is_challenge !== 1) {
+            return $this->respondBadRequest('You can only contribute to a challenge');
+        }
+
+        $user = $request->user();
+
+        $all_contestants_accepted = true;
+        foreach ($challengeDTO->content->challengeContestants as $contestant) {
+            if ($contestant->status !== 'accepted') {
+                $all_contestants_accepted = false;
+                break;
+            }
+        }
+
+        if (!$all_contestants_accepted) {
+            return $this->respondBadRequest('Both contestants need to accept this challenge before you can contribute to it');
+        }
+
+        if ($challengeDTO->content->live_status === 'ended') {
+            return $this->respondBadRequest('You cannot contribute to a challenge that has ended');
+        }
+
+        $pot_size = $challengeDTO->content->metas()->where('key', 'pot_size')->first();
+        if ((int) $pot_size->value === 0) {
+            return $this->respondBadRequest('You cannot contribute to a challenge with a pot size of 0');
+        }
+
+        $minimum_contribution = $challengeDTO->content->metas()->where('key', 'minimum_contribution')->first();
+        $previous_contribution = $challengeDTO->content->challengeContributions()->where('user_id', $user->id)->first();
+        $total_contribution_amount = (int) $challengeDTO->amount;
+        if (!is_null($previous_contribution)) {
+            $total_contribution_amount += (int) $previous_contribution->amount;
+        }
+
+        if ((int) $minimum_contribution->value > (int) $total_contribution_amount) {
+            return $this->respondBadRequest("Contribution amount must be at least {$minimum_contribution->value} Flok Cowries");
+        }
+
+        if ((int) $challengeDTO->amount > (int) $user->wallet->balance) {
+            return $this->respondBadRequest("You do not have enough Flok Cowries to contribute to this challenge");
+        }
+
+        $content = ContributeToChallengeInteractor::execute($challengeDTO);
+
+        $content = $content->eagerLoadBaseRelations()->eagerLoadSingleContentRelations()->first();
+
+        return $this->respondWithSuccess('Your contribution has been recorded successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+     /**
+     * @OA\Get(
+     *      path="/contents/{id}/vote-on-challenge",
+     *      operationId="VoteOnChallenge",
+     *      tags={"Content"},
+     *      summary="Vote On Challenge",
+     *      description="Vote On Challenge",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function voteOnChallenge(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'contestant' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-            ]);
+        $challengeDTO = new VoteOnChallengeDTO(array_merge($request->all(), ['id' => $id]));
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $content = Content::where('id', $challengeDTO)->first();
 
-            $content = Content::where('id', $id)->first();
-
-            if ((int) $content->is_challenge !== 1) {
-                return $this->respondBadRequest('You can only vote on a challenge');
-            }
-
-            if (is_null($content->live_ended_at)) {
-                return $this->respondBadRequest('You can only vote after the challenge has ended');
-            }
-
-            $voting_window = Constants::CHALLENGE_VOTE_WINDOW_IN_MINUTES;
-            if ($content->live_ended_at->lte(now()->subMinutes($voting_window))) {
-                return $this->respondBadRequest("You can only vote whithin the first {$voting_window} minutes after the live has ended");
-            }
-
-            $contestant = $content->challengeContestants()->where('user_id', $request->contestant)->first();
-            if (is_null($contestant)) {
-                return $this->respondBadRequest('You can only vote for users listed as contestants in the challenge');
-            }
-
-            $user = $request->user();
-            $user_contributed = false;
-            $contribution = $content->challengeContributions()->where('user_id', $user->id)->first();
-            if (!is_null($contribution)) {
-                $user_contributed = true;
-            }
-
-            $post_size = $content->metas()->where('key', 'pot_size')->first();
-
-            $user_vote = $content->challengeVotes()->where('voter_id', $user->id)->first();
-
-            if ((int) $post_size->value > 0 && $user_contributed === false) {
-                return $this->respondBadRequest('You can only vote on this challenge if you contribute to the pot');
-            }
-
-            if (!is_null($user_vote)) {
-                return $this->respondBadRequest('You have already cast a vote before');
-            }
-
-            $content->challengeVotes()->create([
-                'voter_id' => $user->id,
-                'contestant_id' => $request->contestant,
-            ]);
-
-            $content = $content
-                ->eagerLoadBaseRelations()
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('Your vote has been recorded successfully', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if ((int) $content->is_challenge !== 1) {
+            return $this->respondBadRequest('You can only vote on a challenge');
         }
+
+        if (is_null($content->live_ended_at)) {
+            return $this->respondBadRequest('You can only vote after the challenge has ended');
+        }
+
+        $voting_window = Constants::CHALLENGE_VOTE_WINDOW_IN_MINUTES;
+        if ($content->live_ended_at->lte(now()->subMinutes($voting_window))) {
+            return $this->respondBadRequest("You can only vote whithin the first {$voting_window} minutes after the live has ended");
+        }
+
+        $contestant = $content->challengeContestants()->where('user_id', $challengeDTO->contestant)->first();
+        if (is_null($contestant)) {
+            return $this->respondBadRequest('You can only vote for users listed as contestants in the challenge');
+        }
+
+        $user = $request->user();
+        $user_contributed = false;
+        $contribution = $content->challengeContributions()->where('user_id', $user->id)->first();
+        if (!is_null($contribution)) {
+            $user_contributed = true;
+        }
+
+        $post_size = $content->metas()->where('key', 'pot_size')->first();
+
+        $user_vote = $content->challengeVotes()->where('voter_id', $user->id)->first();
+
+        if ((int) $post_size->value > 0 && $user_contributed === false) {
+            return $this->respondBadRequest('You can only vote on this challenge if you contribute to the pot');
+        }
+
+        if (!is_null($user_vote)) {
+            return $this->respondBadRequest('You have already cast a vote before');
+        }
+
+        $content->challengeVotes()->create([
+            'voter_id' => $user->id,
+            'contestant_id' => $request->contestant,
+        ]);
+
+        $content = $content
+            ->eagerLoadBaseRelations()
+            ->eagerLoadSingleContentRelations()
+            ->first();
+
+        return $this->respondWithSuccess('Your vote has been recorded successfully', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="/contents/proxy-asset/{path}",
+     *      operationId="ProxyAsset",
+     *      tags={"Content"},
+     *      summary="Proxy Asset",
+     *      description="Proxy Asset",
+     *      @OA\Response(
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function proxyAsset(Request $request, $path)
     {
@@ -1798,177 +2078,279 @@ class ContentController extends Controller
         }
     }
 
+    /**
+     * @OA\Post(
+     *      path="/contents/youtube-migrate",
+     *      operationId="YoutubeMigrate",
+     *      tags={"Content"},
+     *      summary="Migrate youtube videos to a digiverse",
+     *      description="Migrate youtube videos to a digiverse",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Content has been created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function youtubeMigrate(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'urls' => ['required'],
-                'urls.*.url' => ['required', 'string', new YouTubeUrl],
-                'urls.*.price_in_dollars' => ['required', 'numeric', 'min:0', 'max:10000'],
-                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
-            ]);
+        $user = $request->user();
+        $youtubeDTO = new YoutubeMigrateDTO($request->all());
+        $digiverse = Collection::where('id', $youtubeDTO->digiverse_id)->where('type', 'digiverse')->first();
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $user = $request->user();
-            $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
-
-            if ($digiverse->user_id !== $user->id) {
-                return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-            }
-
-            foreach ($request->urls as $url) {
-                MigrateYoutubeVideoJob::dispatch([
-                    'url' => $url['url'],
-                    'price_in_dollars' => $url['price_in_dollars'],
-                    'digiverse' => $digiverse,
-                    'user' => $user,
-                ]);
-            }
-            return $this->respondWithSuccess('Content has been created successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if ($digiverse->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
         }
+
+        YoutubeMigrateInteractor::execute($youtubeDTO);
+
+        return $this->respondWithSuccess('Content has been created successfully');
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/podcast-migrate",
+     *      operationId="PodcastMigrate",
+     *      tags={"Content"},
+     *      summary="Migrate podcasts to a digiverse",
+     *      description="Migrate podcasts to a digiverse",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Podcasts have been added successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function podcastMigrate(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'rssLink' => ['required'],
-                'digiverse_id' => ['required', 'exists:collections,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
+        $user = '';
+        if (! is_null($request->user())) {
             $user = $request->user();
-            $digiverse = Collection::where('id', $request->digiverse_id)->where('type', 'digiverse')->first();
-
-            if ($digiverse->user_id !== $user->id) {
-                return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
-            }
-
-            $digiverse_full = PodcastModel::where('digiverse_id', '=', $request->digiverse_id)->first();
-            if ($digiverse_full) {
-                return $this->respondBadRequest("This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.");
-            }
-
-            $podcast_exists = PodcastModel::where('rss_link', '=', $request->rssLink)->first();
-            if ($podcast_exists) {
-                return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT");
-            }
-
-
-
-            $client = new GuzzleClient;
-            $response = $client->get($request->rssLink);
-            $headers = $response->getHeaders();
-
-            foreach ($headers as $name => $value) {
-                if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
-
-                    MigratePodcastJob::dispatch([
-                        'rssLink' => $request->rssLink,
-                        'digiverse' => $digiverse,
-                        'user' => $user,
-                    ]);
-                    return $this->respondWithSuccess('Podcasts have been added successfully');
-                }
-            }
-            return $this->respondBadRequest('Invalid Rss Link');
-        } catch (\Exception $exception) {
-            return $this->respondInternalError('Oops, an error occurred. Please try again later');
         }
+
+        $podcastDTO = new MigratePodcastDTO($request->all());
+        $digiverse = Collection::where('id', $podcastDTO->digiverse_id)->where('type', 'digiverse')->first();
+
+        if ($digiverse->user_id !== $user->id) {
+            return $this->respondBadRequest('You cannot add to this digiverse because you do not own it');
+        }
+
+        $digiverse_full = PodcastModel::where('digiverse_id', $podcastDTO->digiverse_id)->first();
+        if ($digiverse_full) {
+            return $this->respondBadRequest("This Digiverse already has a collection of podcasts in it. Create a new digiverse to add Podcast Content.");
+        }
+
+        $podcast_exists = PodcastModel::where('rss_link', $podcastDTO->rssLink)->first();
+        if ($podcast_exists) {
+            return $this->respondBadRequest("This Rss Link has already been added to TryFlok By a different user. If you claim ownership of the podcast, contact USER SUPPORT");
+        }
+
+        $client = new GuzzleClient;
+        $response = $client->get($podcastDTO->rssLink);
+        $headers = $response->getHeaders();
+
+        foreach ($headers as $name => $value) {
+            if (strtolower($name) === 'content-type' && str_contains($value[0], 'xml')) {
+                MigratePodcastJob::dispatch([
+                    'rssLink' => $podcastDTO->rssLink,
+                    'digiverse' => $digiverse,
+                    'user' => $user,
+                ]);
+                return $this->respondWithSuccess('Podcasts have been added successfully');
+            }
+        }
+        return $this->respondBadRequest('Invalid Rss Link');
     }
+
+    /**
+     * @OA\Post(
+     *      path="/contents/{id}/like",
+     *      operationId="LikeContent",
+     *      tags={"Content"},
+     *      summary="Like a content",
+     *      description="Like a content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have Liked this content",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function likeContent(Request $request, $id)
     {
-        try {
-
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            //check if the user has liked the content already
-            $contentLike = ContentLike::where('content_id', $id)
-                ->where('user_id', $user_id)
-                ->first();
-
-            if (is_null($contentLike)) //user has not liked the content before; create
-            {
-                ContentLike::create([
-                    'user_id' => $user_id,
-                    'content_id' => $id,
-                ]);
-            }
-            $content = Content::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            $likee = User::where('id', $content->user_id)->first();
-            NotifyUserForLikedContentJob::dispatch([
-                'content' => $content,
-                'liker' => $request->user(),
-                'likee' => $likee,
-            ]);
-            return $this->respondWithSuccess('You have liked this content', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        //check if the user has liked the content already
+        $contentLike = ContentLike::where('content_id', $id)
+            ->where('user_id', $user_id)
+            ->first();
+
+        if (is_null($contentLike)) //user has not liked the content before; create
+        {
+            ContentLike::create([
+                'user_id' => $user_id,
+                'content_id' => $id,
+            ]);
+        }
+        $content = Content::where('id', $id)->eagerLoadBaseRelations($user_id)->eagerLoadSingleContentRelations()->first();
+
+        $likee = User::where('id', $content->user_id)->first();
+        NotifyUserForLikedContentJob::dispatch([
+            'content' => $content,
+            'liker' => $request->user(),
+            'likee' => $likee,
+        ]);
+        return $this->respondWithSuccess('You have liked this content', [
+            'content' => new ContentResource($content),
+        ]);
     }
+
+    /**
+     * @OA\Delete(
+     *      path="/contents/{id}/like",
+     *      operationId="UnlikeContent",
+     *      tags={"Content"},
+     *      summary="Unlike a content",
+     *      description="Unlike a content",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have unliked this content",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function unlikeContent(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-
-            $contentLike = ContentLike::where('user_id', $user_id)->first();
-            if (!is_null($contentLike)) {
-                $contentLike->where('user_id', $user_id)->delete();
-            }
-            $content = Content::where('id', $id)
-                ->eagerLoadBaseRelations($user_id)
-                ->eagerLoadSingleContentRelations()
-                ->first();
-
-            return $this->respondWithSuccess('You have unliked this content', [
-                'content' => new ContentResource($content),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user = '';
+        if (! is_null($request->user())) {
+            $user = $request->user();
         }
+
+        $content = Content::where('id', $id)->first();
+        if (is_null($content)) {
+            return $this->respondBadRequest("Content not found");
+        }
+
+        $contentLike = ContentLike::where('user_id', $user_id)->first();
+        if (!is_null($contentLike)) {
+            $contentLike->where('user_id', $user_id)->delete();
+        }
+        $content = Content::where('id', $id)->eagerLoadBaseRelations($user_id)->eagerLoadSingleContentRelations()->first();
+
+        return $this->respondWithSuccess('You have unliked this content', [
+            'content' => new ContentResource($content),
+        ]);
     }
 }
