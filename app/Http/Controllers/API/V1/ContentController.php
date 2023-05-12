@@ -55,6 +55,7 @@ use App\DTOs\Contents\Requests\RespondToChallengeDTO;
 use App\DTOs\Contents\Requests\MigratePodcastDTO;
 use App\DTOs\Contents\Requests\ListAssetsDTO;
 use App\DTOs\Contents\Requests\JoinLiveDTO;
+use App\DTOs\Contents\Requests\GetIssuesDTO;
 use App\DTOs\Contents\Requests\ContributeToChallengeDTO;
 use App\Interactors\Contents\ContributeToChallengeInteractor;
 use App\Interactors\Contents\JoinLiveInteractor;
@@ -62,6 +63,9 @@ use App\Interactors\Contents\ContributeToListAssetsInteractor;
 use App\Interactors\Contents\StartLiveInteractor;
 use App\Interactors\Contents\VoteOnChallengeInteractor;
 use App\Interactors\Contents\YoutubeMigrateInteractor;
+use App\Queries\Contents\ContentQuery;
+use App\Queries\Contents\IssuesQuery;
+use App\Queries\Contents\TrendingContentQuery;
 
 class ContentController extends Controller
 {
@@ -763,272 +767,241 @@ class ContentController extends Controller
         ]);
     }
 
+    /**
+     * @OA\Get(
+     *      path="/contents/trending",
+     *      operationId="GetTrendingContents",
+     *      tags={"Content"},
+     *      summary="Get Trending Contents",
+     *      description="Get Trending Contents",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Contents retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function listTrending(Request $request)
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
 
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
+        $keyword = urldecode($request->query('keyword', ''));
+    
+        $types = $request->query('types', '');
+        $types = explode(',', urldecode($types));
+        $types = array_diff($types, ['']);
 
-            $types = $request->query('types', '');
-            $types = explode(',', urldecode($types));
-            $types = array_diff($types, ['']);
+        $tags = $request->query('tags', '');
+        $tags = explode(',', urldecode($tags));
+        $tags = array_diff($tags, ['']);
 
-            $tags = $request->query('tags', '');
-            $tags = explode(',', urldecode($tags));
-            $tags = array_diff($tags, ['']);
+        $creators = $request->query('creators', '');
+        $creators = explode(',', urldecode($creators));
+        $creators = array_diff($creators, ['']);
 
-            $creators = $request->query('creators', '');
-            $creators = explode(',', urldecode($creators));
-            $creators = array_diff($creators, ['']);
+        $maxPrice = $request->query('max_price', -1);
+        $minPrice = $request->query('min_price', 0);
 
-            $maxPrice = $request->query('max_price', -1);
-            $minPrice = $request->query('min_price', 0);
+        $orderBy = $request->query('order_by', 'created_at');
+        $orderDirection = $request->query('order_direction', 'desc');
 
-            $orderBy = $request->query('order_by', 'created_at');
-            $orderDirection = $request->query('order_direction', 'desc');
+        $activeLiveContent = $request->query('active_live_content', 'false');
+        $challengeOnly = $request->query('challenge_only', 'false');
 
-            $activeLiveContent = $request->query('active_live_content', 'false');
-            $challengeOnly = $request->query('challenge_only', 'false');
+        $listContentDTO = new ListDigiverseDTO([ //re-using the list digiverse dto
+            'page' => $page,
+            'limit' => $limit,
+            'keyword' => $keyword,
+            'tags' => $tags,
+            'types' => $types,
+            'creators' => $creators,
+            'max_price' => $maxPrice,
+            'min_price' => $minPrice,
+            'order_by' => $orderBy,
+            'order_direction' => $orderDirection,
+            'active_live_content' => $activeLiveContent,
+            'challenge_only' => $challengeOnly,
+        ]);  
 
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-                'tags' => $tags,
-                'creators' => $creators,
-                'max_price' => $maxPrice,
-                'min_price' => $minPrice,
-                'order_by' => $orderBy,
-                'order_direction' => $orderDirection,
-                'type' => $types,
-                'active_live_content' => $activeLiveContent,
-                'challenge_only' => $challengeOnly,
-            ], [
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-                'max_price' => ['required', 'integer', 'min:-1'],
-                'min_price' => ['required', 'integer', 'min:0'],
-                'order_by' => ['required', 'string', 'in:created_at,price,views,reviews,scheduled_date'],
-                'order_direction' => ['required', 'string', 'in:asc,desc'],
-                'types' => ['sometimes'],
-                'type.*' => ['required', 'string'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-                'active_live_content' => ['sometimes', 'in:true,false'],
-                'challenge_only' => ['sometimes', 'in:true,false'],
-            ]);
+        $queryContentDTO = new DigiverseQueryDTO([ // re-using digiverse query dto 
+            'page' => $listContentDTO->page,
+            'limit' => $listContentDTO->limit,
+            'keyword' => $listContentDTO->keyword,
+            'tags' => $listContentDTO->tags,
+            'types' => $listContentDTO->types,
+            'creators' => $listContentDTO->creators,
+            'max_price' => $listContentDTO->max_price,
+            'min_price' => $listContentDTO->min_price,
+            'order_by' => $listContentDTO->order_by,
+            'order_direction' => $listContentDTO->order_direction,
+            'active_live_content' => $listContentDTO->active_live_content,
+            'challenge_only' => $listContentDTO->challenge_only,
+        ]);
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $contents = TrendingContentQuery::execute($queryContentDTO);
 
-            $contents = Content::where('is_available', 1)
-                ->whereNull('archived_at')
-                ->where('is_adult', 0)
-                ->where('approved_by_admin', 1)
-                ->whereHas('digiverses', function (Builder $query) {
-                    $query->where('is_available', 1)
-                        ->where('is_adult', 0)
-                        ->where('approved_by_admin', 1);
-                })->where(function ($query) {
-                    $query->whereNull('live_ended_at')->orWhere('live_ended_at', '>=', now()->subHours(2));
-                })->where(function ($query) {
-                    $query->whereNull('scheduled_date')->orWhere('scheduled_date', '>=', now()->subHours(24));
-                });
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            if (!empty($keywords)) {
-                $contents = $contents->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if (!empty($types)) {
-                $contents = $contents->whereIn('type', $types);
-            }
-
-            if (!empty($tags)) {
-                $contents = $contents->whereHas('tags', function (Builder $query) use ($tags) {
-                    $query->whereIn('tags.id', $tags);
-                });
-            }
-
-            if (!empty($creators)) {
-                $contents = $contents->whereIn('user_id', $creators);
-            }
-
-            if ($activeLiveContent === 'true') {
-                $contents = $contents->where(function ($query) {
-                    $query->where('live_status', 'active')
-                        ->orWhere('live_status', 'inactive');
-                });
-            }
-
-            if ($challengeOnly === 'true') {
-                $contents = $contents->where('is_challenge', 1);
-            }
-
-            $contents = $contents
-                ->eagerLoadBaseRelations($user_id)
-                ->orderBy("contents.{$orderBy}", $orderDirection)
-                ->orderBy('contents.trending_points', 'desc')
-                ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Contents retrieved successfully', [
-                'contents' => ContentResource::collection($contents),
-                'current_page' => (int) $contents->currentPage(),
-                'items_per_page' => (int) $contents->perPage(),
-                'total' => (int) $contents->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
         }
+
+        $contents = $contents
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy("contents.{$queryContentDTO->order_by}", $queryContentDTO->order_direction)
+            ->orderBy('contents.trending_points', 'desc')
+            ->paginate($queryContentDTO->limit, ['*'], 'page', $queryContentDTO->page);
+
+        return $this->respondWithSuccess('Contents retrieved successfully', [
+            'contents' => ContentResource::collection($contents),
+            'current_page' => (int) $contents->currentPage(),
+            'items_per_page' => (int) $contents->perPage(),
+            'total' => (int) $contents->total(),
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="/contents/",
+     *      operationId="GetContents",
+     *      tags={"Content"},
+     *      summary="Get Contents",
+     *      description="Get Contents",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Contents retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listContents(Request $request, $collection_id)
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
+        $collection = Collection::where('id', $request->collection_id)->first();
+        if(is_null($collection)) {
+            return $this->respondBadRequest('Collection not found');
+        }
 
-            $keyword = urldecode($request->query('keyword', ''));
-            $keywords = explode(' ', $keyword);
-            $keywords = array_diff($keywords, ['']);
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
 
-            $types = $request->query('types', '');
-            $types = explode(',', urldecode($types));
-            $types = array_diff($types, ['']);
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
 
-            $tags = $request->query('tags', '');
-            $tags = explode(',', urldecode($tags));
-            $tags = array_diff($tags, ['']);
+        $keyword = urldecode($request->query('keyword', ''));
 
-            $creators = $request->query('creators', '');
-            $creators = explode(',', urldecode($creators));
-            $creators = array_diff($creators, ['']);
+        $types = $request->query('types', '');
+        $types = explode(',', urldecode($types));
+        $types = array_diff($types, ['']);
 
-            $maxPrice = $request->query('max_price', -1);
-            $minPrice = $request->query('min_price', 0);
+        $tags = $request->query('tags', '');
+        $tags = explode(',', urldecode($tags));
+        $tags = array_diff($tags, ['']);
 
-            $orderBy = $request->query('order_by', 'created_at');
-            $orderDirection = $request->query('order_direction', 'desc');
+        $creators = $request->query('creators', '');
+        $creators = explode(',', urldecode($creators));
+        $creators = array_diff($creators, ['']);
 
-            $activeLiveContent = $request->query('active_live_content', 'false');
-            $challengeOnly = $request->query('challenge_only', 'false');
+        $maxPrice = $request->query('max_price', -1);
+        $minPrice = $request->query('min_price', 0);
 
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'id' => $collection_id,
-                'page' => $page,
-                'limit' => $limit,
-                'keyword' => $keyword,
-                'tags' => $tags,
-                'creators' => $creators,
-                'max_price' => $maxPrice,
-                'min_price' => $minPrice,
-                'order_by' => $orderBy,
-                'order_direction' => $orderDirection,
-                'type' => $types,
-                'active_live_content' => $activeLiveContent,
-                'challenge_only' => $challengeOnly,
-            ], [
-                'id' => ['required', 'string', 'exists:collections,id,deleted_at,NULL'],
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-                'max_price' => ['required', 'integer', 'min:-1'],
-                'min_price' => ['required', 'integer', 'min:0'],
-                'order_by' => ['required', 'string', 'in:created_at,price,views,reviews,scheduled_date'],
-                'order_direction' => ['required', 'string', 'in:asc,desc'],
-                'types' => ['sometimes'],
-                'type.*' => ['required', 'string'],
-                'tags' => ['sometimes'],
-                'tags.*' => ['required', 'string', 'exists:tags,id,deleted_at,NULL'],
-                'creators' => ['sometimes'],
-                'creators.*' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-                'active_live_content' => ['sometimes', 'in:true,false'],
-                'challenge_only' => ['sometimes', 'in:true,false'],
-            ]);
+        $orderBy = $request->query('order_by', 'created_at');
+        $orderDirection = $request->query('order_direction', 'desc');
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            $collection = Collection::where('id', $request->collection_id)->first();
-            $contents = $collection->contents()
-                ->whereNull('archived_at')
-                ->where(function ($query) {
-                    $query->whereNull('live_ended_at')->orWhere('live_ended_at', '>=', now()->subHours(2));
-                });
+        $activeLiveContent = $request->query('active_live_content', 'false');
+        $challengeOnly = $request->query('challenge_only', 'false');
 
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
+        $listContentDTO = new ListDigiverseDTO([ //re-using the list digiverse dto
+            'page' => $page,
+            'limit' => $limit,
+            'keyword' => $keyword,
+            'tags' => $tags,
+            'types' => $types,
+            'creators' => $creators,
+            'max_price' => $maxPrice,
+            'min_price' => $minPrice,
+            'order_by' => $orderBy,
+            'order_direction' => $orderDirection,
+            'active_live_content' => $activeLiveContent,
+            'challenge_only' => $challengeOnly,
+        ]);  
 
-            if ($user_id !== $collection->user_id) {
-                $contents = $contents->where('is_available', 1)->where('approved_by_admin', 1);
-            }
+        $queryContentDTO = new DigiverseQueryDTO([ // re-using digiverse query dto 
+            'page' => $listContentDTO->page,
+            'limit' => $listContentDTO->limit,
+            'keyword' => $listContentDTO->keyword,
+            'tags' => $listContentDTO->tags,
+            'types' => $listContentDTO->types,
+            'creators' => $listContentDTO->creators,
+            'max_price' => $listContentDTO->max_price,
+            'min_price' => $listContentDTO->min_price,
+            'order_by' => $listContentDTO->order_by,
+            'order_direction' => $listContentDTO->order_direction,
+            'active_live_content' => $listContentDTO->active_live_content,
+            'challenge_only' => $listContentDTO->challenge_only,
+            'collection' => $collection,
+            'user_id' => $user_id,
+        ]);
 
-            if (!empty($keywords)) {
-                $contents = $contents->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
-
-            if (!empty($types)) {
-                $contents = $contents->whereIn('type', $types);
-            }
-
-            if (!empty($tags)) {
-                $contents = $contents->whereHas('tags', function (Builder $query) use ($tags) {
-                    $query->whereIn('tags.id', $tags);
-                });
-            }
-
-            if (!empty($creators)) {
-                $contents = $contents->whereIn('user_id', $creators);
-            }
-
-            if ($activeLiveContent === 'true') {
-                $contents = $contents->where(function ($query) {
-                    $query->where('live_status', 'active')
-                        ->orWhere('live_status', 'inactive');
-                });
-            }
-
-            if ($challengeOnly === 'true') {
-                $contents = $contents->where('is_challenge', 1);
-            }
-
-            $contents = $contents
-                ->eagerLoadBaseRelations($user_id)
-                ->orderBy("contents.{$orderBy}", $orderDirection)
-                ->paginate($limit, ['*'], 'page', $page);
+        $contents = TrendingContentQuery::execute($queryContentDTO);
+      
+        $contents = $contents
+            ->eagerLoadBaseRelations($user_id)
+            ->orderBy("contents.{$listContentDTO->order_by}", $listContentDTO->order_direction)
+            ->paginate($listContentDTO->limit, ['*'], 'page', $listContentDTO->page);
 
             return $this->respondWithSuccess('Contents retrieved successfully', [
                 'contents' => ContentResource::collection($contents),
@@ -1036,15 +1009,60 @@ class ContentController extends Controller
                 'items_per_page' => (int) $contents->perPage(),
                 'total' => (int) $contents->total(),
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
+
+    /**
+     * @OA\Get(
+     *      path="/contents/issues/",
+     *      operationId="Get Issues",
+     *      tags={"Content"},
+     *      summary="Get Issues",
+     *      description="Get Issues",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Issues retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="content",
+     *                           ref="#/components/schemas/Content"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function getIssues(Request $request, $id)
     {
-        try {
+        $content = Content::where('id', $id)->first();
+        if(is_null($content)) {
+            return $this->respondBadRequest('Content not found');
+        }
+
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }
+
             $page = $request->query('page', 1);
             $limit = $request->query('limit', 10);
 
@@ -1052,54 +1070,26 @@ class ContentController extends Controller
             $keywords = explode(' ', $keyword);
             $keywords = array_diff($keywords, ['']);
 
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-
-            $validator = Validator::make([
-                'id' => $id,
+            $getIssuesDTO = new GetIssuesDTO([
                 'page' => $page,
                 'limit' => $limit,
                 'keyword' => $keyword,
-            ], [
-                'id' => ['required', 'string', 'exists:contents,id,deleted_at,NULL'],
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-                'keyword' => ['sometimes', 'string', 'max:200'],
-            ]);
+                'user_id' => $user_id,
+                'content' => $content,
+            ]);  
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            $content = Content::where('id', $id)->first();
-            $issues = $content->issues();
-            if ($request->user()->id !== $content->user_id) {
-                $issues = $issues->where('is_available', 1);
-            }
-
-            if (!empty($keywords)) {
-                $issues = $issues->where(function ($query) use ($keywords) {
-                    $query->where('title', 'LIKE', "%{$keywords[0]}%")
-                        ->orWhere('description', 'LIKE', "%{$keywords[0]}%");
-                    for ($i = 1; $i < count($keywords); $i++) {
-                        $query->orWhere('title', 'LIKE', "%{$keywords[$i]}%")
-                            ->orWhere('description', 'LIKE', "%{$keywords[$i]}%");
-                    }
-                });
-            }
+            $issues = IssuesQuery::execute($getIssuesDTO);
 
             $issues = $issues
                 ->with('content')
                 ->orderBy('content_issues.created_at', 'desc')
-                ->paginate($limit, ['*'], 'page', $page);
+                ->paginate($getIssuesDTO->limit, ['*'], 'page', $getIssuesDTO->page);
             return $this->respondWithSuccess('Issues retrieved successfully', [
                 'issues' => ContentIssueResource::collection($issues),
                 'current_page' => (int) $issues->currentPage(),
                 'items_per_page' => (int) $issues->perPage(),
                 'total' => (int) $issues->total(),
             ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
 
     /**
