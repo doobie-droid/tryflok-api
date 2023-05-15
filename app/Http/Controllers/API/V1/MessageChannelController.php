@@ -24,12 +24,16 @@ use App\Traits\CalculatePercentage;
 use App\Constants\Constants;
 use App\Rules\AssetType as AssetTypeRule;
 use App\DTOs\MessageChannels\Requests\GetUserIdDTO;
+use App\DTOs\MessageChannels\Requests\ListSubscribersDTO;
 use App\DTOs\MessageChannels\Requests\CreateMessageChannelDTO;
-use App\DTOs\MessageChannels\Requests\ToggleSUbscriptionToMessageChannelDTO;
+use App\DTOs\MessageChannels\Requests\ToggleSubscriptionToMessageChannelDTO;
 use App\DTOs\MessageChannels\Requests\UpdateMessageChannelDTO;
 use App\DTOs\MessageChannels\Requests\SubscribeToMessageChannelDTO;
 use App\Interactors\MessageChannels\CreateMessageChannelInteractor;
 use App\Interactors\MessageChannels\UpdateMessageChannelInteractor;
+use App\Interactors\MessageChannels\DeleteMessageChannelInteractor;
+use App\Queries\MessageChannels\SubscribersQuery;
+use App\DTOs\MessageChannels\Requests\DeleteMessageChannelDTO;
 
 class MessageChannelController extends Controller
 {
@@ -560,7 +564,7 @@ class MessageChannelController extends Controller
             'flk' => $actual_flk_based_on_amount,
             'fee' => $fee,
             'channel_user_id' => $subscribeDTO->channel_user_id,
-            'channel_id' => $subscribeDTO->channel_id,
+            // 'channel_id' => $subscribeDTO->channel_id,
             'phone_number' => $subscribeDTO->phone_number,
             'email' => $subscribeDTO->email,
             'name' => $subscribeDTO->name,
@@ -694,7 +698,7 @@ class MessageChannelController extends Controller
             return $this->respondBadRequest('Channel not found');
         }
 
-        if ($message_channel->user_id != $request->user()->id) {
+        if ($messageChannel->user_id != $request->user()->id) {
             return $this->respondForbidden('You do not have the permission to view the analytics for that message channel');
         };
 

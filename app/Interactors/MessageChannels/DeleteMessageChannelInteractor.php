@@ -3,7 +3,7 @@
 namespace App\Interactors\MessageChannels;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Digiverses\Requests\DeleteMessageChannelDTO;
+use App\DTOs\MessageChannels\Requests\DeleteMessageChannelDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use InvalidArgumentException;
@@ -21,13 +21,13 @@ class DeleteMessageChannelInteractor implements InteractorInterface
         }
 
         MessageChannelDeletionJob::dispatch([
-            'message_channel' => $dto->message_channel
+            'message_channel' => $dto->messageChannel
         ]);
 
         $dto->messageChannel->delete_reason = $dto->delete_reason;
         $dto->messageChannel->save();
         $dto->messageChannel->delete();
 
-        return $messageChannel;
+        return $dto->messageChannel;
     }
 }

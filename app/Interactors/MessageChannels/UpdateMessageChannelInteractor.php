@@ -3,7 +3,7 @@
 namespace App\Interactors\MessageChannels;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Digiverses\Requests\UpdateMessageChannelDTO;
+use App\DTOs\MessageChannels\Requests\UpdateMessageChannelDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;

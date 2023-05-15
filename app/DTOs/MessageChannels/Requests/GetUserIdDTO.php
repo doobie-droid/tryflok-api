@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  *      schema="GetUserIdRequest"
  * )
  */
-class GetUserIdDto extends DTOAbstract implements DTOInterface
+class GetUserIdDTO extends DTOAbstract implements DTOInterface
 {
     /**
      *Access code of the discord user

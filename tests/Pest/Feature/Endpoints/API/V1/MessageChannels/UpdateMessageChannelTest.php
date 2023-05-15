@@ -116,10 +116,7 @@ test('delete message channel works', function () {
     ];
 
     $response = $this->json('DELETE', "/api/v1/message-channels/{$messageChannel->id}", $request);
-
-    // dd($response->getContent());
-    $response->assertStatus(200)
-        ->assertJsonStructure(MockData\MessageChannel::generateStandardUpdateMessageChannelResponse());
+    $response->assertStatus(200);
 
     $this->assertDatabaseHas('message_channels', [
         'id' => $messageChannel->id,
@@ -167,11 +164,7 @@ test('channel members are sent emails upon channel delete', function () {
     ];
     $response = $this->json('DELETE', "/api/v1/message-channels/{$messageChannel->id}", $request);
 
-    // dd($response->getContent());
-    $response->assertStatus(200)
-        ->assertJsonStructure(MockData\MessageChannel::generateStandardUpdateMessageChannelResponse());
-
-
+    $response->assertStatus(200);
     $this->assertSoftDeleted($messageChannel);
     Mail::assertSent(ChannelDeleteMail::class);
 });

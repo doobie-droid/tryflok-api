@@ -3,7 +3,7 @@
 namespace App\Interactors\MessageChannels;
 
 use App\Interactors\InteractorInterface;
-use App\DTOs\Digiverses\Requests\CreateMessageChannelDTO;
+use App\DTOs\MessageChannels\Requests\CreateMessageChannelDTO;
 use App\DTOs\DTOInterface;
 use App\Models;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +21,7 @@ class CreateMessageChannelInteractor implements InteractorInterface
         $user = Auth::user();
 
         $messageChannel = Models\MessageChannel::create([
-            'group_channel_id' => $group_id,
+            'group_channel_id' => $dto->group_id,
             'group_name' => $dto->group_name,
             'user_id' => $user->id,
             'provider' => $dto->provider,
