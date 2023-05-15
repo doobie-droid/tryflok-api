@@ -18,6 +18,9 @@ class DigiverseQueryDTO extends DTOAbstract implements DTOInterface {
     public $types;
     public $digiverse;
     public $user_id;
+    public $challenge_only;
+    public $active_live_content;
+    public $collection;
 
     protected function configureValidatorRules(): array
     {
@@ -36,7 +39,9 @@ class DigiverseQueryDTO extends DTOAbstract implements DTOInterface {
             'creators.*' => ['sometimes', 'string', 'exists:users,id,deleted_at,NULL'],
             'types' => ['sometimes'],
             'type.*' => ['required', 'string'],
-            'digiverse' => ['sometimes']
+            'digiverse' => ['sometimes'],
+            'active_live_content' => ['sometimes', 'in:true,false'],
+            'challenge_only' => ['sometimes', 'in:true,false'],
         ];
     }
 
@@ -61,6 +66,9 @@ class DigiverseQueryDTO extends DTOAbstract implements DTOInterface {
         $this->types = $data['types'] ?? null;
         $this->digiverse = $data['digiverse'] ?? null;
         $this->user_id = $data['user_id'] ?? null;
+        $this->active_live_content = $data['active_live_content'] ?? null;
+        $this->challenge_only = $data['challenge_only'] ?? null;
+        $this->collection = $data['collection'] ?? null;
         return true;
     }
 }

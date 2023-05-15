@@ -40,28 +40,28 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
     public $keyword;
 
     /**
-     * page to search
+     * maximum price to search
      * @var string
      * @OA\Property()
      */
     public $max_price;
 
     /**
-     * page to search
+     * mininum price to search
      * @var string
      * @OA\Property()
      */
     public $min_price;
 
     /**
-     * page to search
+     * order by
      * @var string
      * @OA\Property()
      */
     public $order_by;
 
     /**
-     * page to search
+     * order direction either asc or desc to search
      * @var string
      * @OA\Property()
      */
@@ -79,19 +79,21 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
     public $tags;
 
     /**
-     * page to search
+     * creators to search
      * @var string
      * @OA\Property()
      */
     public $creators;
 
     /**
-     * page to search
+     * type to search
      * @var string
      * @OA\Property()
      */
     public $type;
     public $digiverse;
+    public $challenge_only;
+    public $active_live_content;
 
     protected function configureValidatorRules(): array
     {
@@ -111,6 +113,8 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
             'types' => ['sometimes'],
             'type.*' => ['required', 'string'],
             'digiverse' => ['sometimes'],
+            'active_live_content' => ['sometimes', 'in:true,false'],
+            'challenge_only' => ['sometimes', 'in:true,false'],
         ];
     }
 
@@ -132,6 +136,8 @@ class ListDigiverseDTO extends DTOAbstract implements DTOInterface
         $this->creators = $data['creators'] ?? null;
         $this->types = $data['types'] ?? null;
         $this->digiverse = $data['digiverse'] ?? null;
+        $this->active_live_content = $data['active_live_content'] ?? null;
+        $this->challenge_only = $data['challenge_only'] ?? null;
         return true;
     }
 }
