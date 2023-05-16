@@ -8,7 +8,7 @@ beforeEach(function () {
     $this->user = Models\User::factory()->create();
     $this->telegram_group_name = 'A telegram group';
     $this->discord_group_name = 'A discord group';
-    $this->telegram_group_id = -123456789;
+    $this->telegram_group_id = '-123456789';
     $this->telegram_channel_user_id = '6077378613';
     $this->discord_group_id =
         "782173275102380033";
@@ -88,7 +88,7 @@ test('create message channel works for discord', function () {
     //the name of the group should reflect the name of the discord server
     $this->assertDatabaseHas('message_channels', [
         'group_channel_id' => $this->discord_group_id,
-        'group_name' => MockData\MessageChannel::getGuildDetails()['name'],
+        'group_name' => $this->discord_group_name,
         'user_id' => $this->user->id,
         'provider' => $this->discord_request['provider'],
         'type' => $this->discord_request['type'],
@@ -120,7 +120,7 @@ test('cover picture attachment works for message channel', function () {
     //the name of the group should reflect the name of the discord server
     $this->assertDatabaseHas('message_channels', [
         'group_channel_id' => $this->discord_group_id,
-        'group_name' => MockData\MessageChannel::getGuildDetails()['name'],
+        'group_name' => $this->discord_group_name,
         'user_id' => $this->user->id,
         'provider' => $this->discord_request['provider'],
         'type' => $this->discord_request['type'],
