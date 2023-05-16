@@ -4,29 +4,31 @@ namespace App\Queries\Digiverse;
 
 use App\Queries\QueryInterface;
 use App\DTOs\DTOInterface;
-use App\DTOs\Digiverse\Queries\DigiverseQueryDTO;
+use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
 use App\Models;
 use App\Enums;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
-class DigiverseQuery implements QueryInterface {
+class UserCreatedDigiverseQuery implements QueryInterface {
     public static function execute(DTOInterface $dto): Builder
     {
         if (! ($dto instanceof DigiverseQueryDTO)) {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', DigiverseQueryDTO::class, get_class($dto)));
         }
 
-        $digiverses = Collection::where('type', 'digiverse')->where('user_id', $dto->user_id);
+        $digiverses = Models\Collection::where('type', 'digiverse')->where('user_id', $dto->user_id);
 
-        $digiverses = self::filter_by_search_keywords($digiverses, $dto->keywords);
+        $digiverses = self::filter_by_keywords($digiverses, $dto->keyword);
         $digiverses = self::filter_by_tags($digiverses, $dto->tags);
 
         return $digiverses;
     }
 
-    private static function filter_by_keywords(Builder $builder, string $keywords): Builder
+    private static function filter_by_keywords(Builder $builder, string $keyword): Builder
     {
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
         if (!empty($keywords)) {
             $digiverses = $builder->where(function ($query) use ($keywords) {
                 $query->where('title', 'LIKE', "%{$keywords[0]}%")
@@ -40,7 +42,7 @@ class DigiverseQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_tags(Builder $builder, string $tags): Builder
+    private static function filter_by_tags(Builder $builder, array $tags): Builder
     {
         if (!empty($tags)) {
             $digiverses = $builder->whereHas('tags', function (Builder $query) use ($tags) {

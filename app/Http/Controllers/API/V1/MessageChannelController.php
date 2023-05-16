@@ -22,7 +22,6 @@ use App\Services\MessageChannels\Discord\Service as Discord;
 use Carbon\Carbon;
 use App\Traits\CalculatePercentage;
 use App\Constants\Constants;
-use App\Rules\AssetType as AssetTypeRule;
 use App\DTOs\MessageChannels\Requests\GetUserIdDTO;
 use App\DTOs\MessageChannels\Requests\ListSubscribersDTO;
 use App\DTOs\MessageChannels\Requests\CreateMessageChannelDTO;
@@ -141,11 +140,6 @@ class MessageChannelController extends Controller
      *                           property="message-channel",
      *                           ref="#/components/schemas/MessageChannel"
      *                         ),
-     *                      @OA\Property(
-     *                           property="code",
-     *                           type="string",
-     *                           description="discord access code"
-     *                         ),
      *                     ),
      *                  )
      *              )
@@ -200,11 +194,6 @@ class MessageChannelController extends Controller
      *                         @OA\Property(
      *                           property="message-channel",
      *                           ref="#/components/schemas/MessageChannel"
-     *                         ),
-     *                      @OA\Property(
-     *                           property="code",
-     *                           type="string",
-     *                           description="discord access code"
      *                         ),
      *                     ),
      *                  )
