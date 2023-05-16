@@ -18,7 +18,7 @@ beforeEach(function()
         ]);
 });
 
-        /**
+/**
  * when no amount is  passed
 */
 it('fails when no amount is passed', function()

@@ -29,6 +29,7 @@ use App\DTOs\Digiverses\Requests\ListDigiverseDTO;
 use App\Queries\Digiverse\DigiverseQuery;
 use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
 use App\Queries\Digiverse\DigiverseCollectionQuery;
+use App\Queries\Digiverse\UserCreatedDigiverseQuery;
 
 class CollectionController extends Controller
 {
@@ -749,8 +750,6 @@ class CollectionController extends Controller
         $limit = $request->query('limit', 10);
 
         $keyword = urldecode($request->query('keyword', ''));
-        $keywords = explode(' ', $keyword);
-        $keywords = array_diff($keywords, ['']);
 
         $tags = $request->query('tags', '');
         $tags = explode(',', urldecode($tags));
@@ -762,29 +761,26 @@ class CollectionController extends Controller
         $orderBy = $request->query('order_by', 'created_at');
         $orderDirection = $request->query('order_direction', 'asc');
 
-        $listDigiverseDTO = new ListDigiverseDTO(array_merge($request->only([
+        $listDigiverseDTO = new ListDigiverseDTO([
             'page' => $page,
             'limit' => $limit,
             'keyword' => $keyword,
             'tags' => $tags,
-            'creators' => $creators,
             'max_price' => $maxPrice,
             'min_price' => $minPrice,
             'order_by' => $orderBy,
             'order_direction' => $orderDirection,
-        ]), 
-        ['digiverse' => $digiverse]));
+        ]);
 
         $queryDigiverseDTO = new DigiverseQueryDTO([
             'page' => $listDigiverseDTO->page,
             'limit' => $listDigiverseDTO->limit,
             'keyword' => $listDigiverseDTO->keyword,
             'tags' => $listDigiverseDTO->tags,
-            'creators' => $listDigiverseDTO->creators,
             'max_price' => $listDigiverseDTO->max_price,
             'min_price' => $listDigiverseDTO->min_price,
-            'order_by' => $listDigiverseDTO->orderBy,
-            'order_direction' => $listDigiverseDTO->orderDirection,
+            'order_by' => $listDigiverseDTO->order_by,
+            'order_direction' => $listDigiverseDTO->order_direction,
             'user_id' => $user_id,
         ]);
 
