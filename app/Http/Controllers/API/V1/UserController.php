@@ -44,91 +44,101 @@ use App\Models\Configuration;
 use App\Imports\ExternalCommunitiesImport;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Http\Resources\ExternalCommunityResource;
+use App\DTOs\Users\Requests\ReferUsersDTO;
+use App\DTOs\Users\Queries\ShowUserQueryDTO;
+use App\Queries\Users\ShowUserQuery;
+use App\DTOs\Users\Queries\FollowUserQueryDTO;
+use App\Interactors\Users\FollowUserInteractor;
+use App\Interactors\Users\UpdateBasicDataInteractor;
+use App\DTOs\Users\Requests\UpdatePasswordDTO;
+use App\DTOs\Users\Requests\AddItemsToWishListDTO;
+use App\Interactors\Users\AddItemsToWishListInteractor;
+use App\Interactors\Users\RemoveItemsFromWishListInteractor;
+use App\DTOs\Users\Requests\GetNotificationsDTO;
 
 class UserController extends Controller
 {
-    // public function listUsers(Request $request)
-    // {
-    //     try {
-    //         $page = $request->query('page', 1);
-    //         $limit = $request->query('limit', 10);
-    //         $keyword = urldecode($request->query('keyword', ''));
-    //         $keywords = explode(' ', $keyword);
-    //         $keywords = array_diff($keywords, ['']);
+    public function listUsers(Request $request)
+    {
+        try {
+            $page = $request->query('page', 1);
+            $limit = $request->query('limit', 10);
+            $keyword = urldecode($request->query('keyword', ''));
+            $keywords = explode(' ', $keyword);
+            $keywords = array_diff($keywords, ['']);
 
-    //         $max_items_count = Constants::MAX_ITEMS_LIMIT;
-    //         $validator = Validator::make([
-    //             'page' => $page,
-    //             'limit' => $limit,
-    //             'keyword' => $keyword,
-    //         ], [
-    //             'page' => ['required', 'integer', 'min:1'],
-    //             'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-    //             'keyword' => ['sometimes', 'string', 'max:200'],
-    //         ]);
+            $max_items_count = Constants::MAX_ITEMS_LIMIT;
+            $validator = Validator::make([
+                'page' => $page,
+                'limit' => $limit,
+                'keyword' => $keyword,
+            ], [
+                'page' => ['required', 'integer', 'min:1'],
+                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
+                'keyword' => ['sometimes', 'string', 'max:200'],
+            ]);
 
-    //         if ($validator->fails()) {
-    //             return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-    //         }
+            if ($validator->fails()) {
+                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+            }
 
-    //         $users = User::whereHas('roles', function (Builder $query) {
-    //             $query->where('name', Roles::USER);
-    //         });
+            $users = User::whereHas('roles', function (Builder $query) {
+                $query->where('name', Roles::USER);
+            });
 
-    //         if (! empty($keywords)) {
-    //             $users = $users->where(function ($query) use ($keywords) {
-    //                 $query->where('name', 'LIKE', "%{$keywords[0]}%")
-    //                 ->orWhere('username', 'LIKE', "%{$keywords[0]}%");
-    //                 for ($i = 1; $i < count($keywords); $i++) {
-    //                     $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
-    //                         ->orWhere('username', 'LIKE', "%{$keywords[$i]}%");
-    //                 }
-    //             });
-    //         }
+            if (! empty($keywords)) {
+                $users = $users->where(function ($query) use ($keywords) {
+                    $query->where('name', 'LIKE', "%{$keywords[0]}%")
+                    ->orWhere('username', 'LIKE', "%{$keywords[0]}%");
+                    for ($i = 1; $i < count($keywords); $i++) {
+                        $query->orWhere('name', 'LIKE', "%{$keywords[$i]}%")
+                            ->orWhere('username', 'LIKE', "%{$keywords[$i]}%");
+                    }
+                });
+            }
 
-    //         if ($request->user() == null || $request->user()->id == null) {
-    //             $user_id = '';
-    //         } else {
-    //             $user_id = $request->user()->id;
-    //         }
+            if ($request->user() == null || $request->user()->id == null) {
+                $user_id = '';
+            } else {
+                $user_id = $request->user()->id;
+            }
 
-    //         $users = $users->with('roles', 'profile_picture')
-    //         ->with([
-    //             'followers' => function ($query) use ($user_id) {
-    //                 $query->where('users.id', $user_id);
-    //             },
-    //             'following' => function ($query) use ($user_id) {
-    //                 $query->where('users.id', $user_id);
-    //             },
-    //         ])
-    //         ->withCount('followers', 'following')
-    //         ->withCount('digiversesCreated')
-    //         ->orderBy('created_at', 'asc')
-    //         ->paginate($limit, ['*'], 'page', $page);
+            $users = $users->with('roles', 'profile_picture')
+            ->with([
+                'followers' => function ($query) use ($user_id) {
+                    $query->where('users.id', $user_id);
+                },
+                'following' => function ($query) use ($user_id) {
+                    $query->where('users.id', $user_id);
+                },
+            ])
+            ->withCount('followers', 'following')
+            ->withCount('digiversesCreated')
+            ->orderBy('created_at', 'asc')
+            ->paginate($limit, ['*'], 'page', $page);
 
-    //         return $this->respondWithSuccess('Users retrieved successfully', [
-    //             'users' => UserResource::collection($users),
-    //             'current_page' => (int) $users->currentPage(),
-    //             'items_per_page' => (int) $users->perPage(),
-    //             'total' => (int) $users->total(),
-    //         ]);
-    //     } catch (\Exception $exception) {
-    //         Log::error($exception);
-    //         return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-    //     }
-    // }
+            return $this->respondWithSuccess('Users retrieved successfully', [
+                'users' => UserResource::collection($users),
+                'current_page' => (int) $users->currentPage(),
+                'items_per_page' => (int) $users->perPage(),
+                'total' => (int) $users->total(),
+            ]);
+        } catch (\Exception $exception) {
+            Log::error($exception);
+            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        }
+    }
 
     /**
      * @OA\Get(
-     *      path="/users",
-     *      operationId="listUsers",
+     *      path="users/{id}",
+     *      operationId="showUser",
      *      tags={"Users"},
-     *      summary="List all User",
-     *      description="Lists users",
-     *      @OA\Parameter(name="query", in="query", @OA\Schema(ref="#/components/schemas/ListUsersQuery")),
+     *      summary="show a single user",
+     *      description="shows a single user",
      *      @OA\Response(
      *          response=200,
-     *          description="Users retrieved successfully",
+     *          description="User received successfully",
      *          content={
      *              @OA\MediaType(
      *                  mediaType="application/json",
@@ -149,23 +159,7 @@ class UserController extends Controller
      *                         description="The response data",
      *                         @OA\Property(
      *                           property="users",
-     *                           type="array",
-     *                           @OA\Items(ref="#/components/schemas/User")
-     *                         ),
-     *                         @OA\Property(
-     *                           property="current_page",
-     *                           type="integer",
-     *                           description="current page"
-     *                         ),
-     *                         @OA\Property(
-     *                           property="items_per_page",
-     *                           type="integer",
-     *                           description="items per page"
-     *                         ),
-     *                         @OA\Property(
-     *                           property="total",
-     *                           type="integer",
-     *                           description="total items available"
+     *                           ref="#/components/schemas/Users"
      *                         ),
      *                     ),
      *                  )
@@ -174,521 +168,860 @@ class UserController extends Controller
      *       )
      *     )
      */
-    public function listUsers(Request $request) 
-    {
-        $user_id = '';
-        if (! is_null($request->user())) {
-            $user_id = $request->user()->id;
-        }
-        
-        $listUsersDTO = new DTOs\Users\Requests\ListUsersRequestDTO($request->only([
-            'page',
-            'page_limit',
-            'search',
-        ]));
-
-        $queryUserDTO = new DTOs\Users\Queries\UserQueryDTO([
-            'search' => $listUsersDTO->search,
-        ]); 
-
-        $users = Queries\Users\UserQuery::execute($queryUserDTO);
-
-        $users = $users
-            ->eagerLoadBaseRelations($user_id)
-            ->orderBy('users.name', 'asc')
-            ->paginate($listUsersDTO->page_limit, ['*'], 'page', $listUsersDTO->page);
-
-        return $this->respondWithSuccess('Users retrieved successfully', [
-            'users' => Resources\UserResource::collection($users),
-            'current_page' => (int) $users->currentPage(),
-            'items_per_page' => (int) $users->perPage(),
-            'total' => (int) $users->total(),
-        ]);
-    }
 
     public function showUser(Request $request, $id)
     {
-        try {
+        $user = User::where('id', $id)->orWhere('username', $id)->orWhere('email', $id)->first();
 
-            $user = User::where('id', $id)->orWhere('username', $id)->orWhere('email', $id)->first();
-   
-            if (is_null($user)) {
-                return $this->respondBadRequest('User not found');
-            }
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $user = User::with('roles', 'profile_picture')
-            ->withCount('digiversesCreated')
-            ->with([
-                'followers' => function ($query) use ($user_id) {
-                    $query->where('users.id', $user_id);
-                },
-                'following' => function ($query) use ($user_id) {
-                    $query->where('users.id', $user_id);
-                },
-            ])
-            ->with('tags')
-            ->withCount('followers', 'following')->where('id', $user->id)->first();
-            return $this->respondWithSuccess('User retrieved successfully', [
-                'user' => new UserResource($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if (is_null($user)) {
+            return $this->respondBadRequest('User not found');
         }
+
+        if ($request->user() == null || $request->user()->id == null) {
+            $user_id = '';
+        } else {
+            $user_id = $request->user()->id;
+        }
+
+        $showUserQueryDTO = new ShowUserQueryDTO(['user_id' => $user_id]);
+        $user = ShowUserQuery::execute($showUserQueryDTO);
+   
+        return $this->respondWithSuccess('User retrieved successfully', [
+            'user' => new UserResource($user),
+        ]);
     }
+
+    /**
+     * @OA\Post(
+     *      path="account/referrer",
+     *      operationId="addRerrer",
+     *      tags={"Account"},
+     *      summary="add a referrer",
+     *      description="adds a referrer",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Login successful",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function addReferrer(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'username' => ['required', 'string'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $referrer = User::where('email', $request->username)->orWhere('username', $request->username)->first();
-            if (is_null($referrer)) {
-                return $this->respondBadRequest('Please provide a valid username or email');
-            }
-
-            if ($referrer->id === $request->user()->id) {
-                return $this->respondBadRequest('You cannot add yourself as a referrer');
-            }
-
-            $request->user()->referrer_id = $referrer->id;
-            $request->user()->save();
-
-            $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $request->user()->id)->first();
-            return $this->respondWithSuccess('Login successful', [
-                'user' => new UserResourceWithSensitive($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $referrer = User::where('email', $request->username)->orWhere('username', $request->username)->first();
+        if (is_null($referrer)) {
+            return $this->respondBadRequest('User not found! Please provide a valid username or email');
         }
+
+        if ($referrer->id === $request->user()->id) {
+            return $this->respondBadRequest('You cannot add yourself as a referrer');
+        }
+
+        $request->user()->referrer_id = $referrer->id;
+        $request->user()->save();
+
+        $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $request->user()->id)->first();
+        return $this->respondWithSuccess('Login successful', [
+            'user' => new UserResourceWithSensitive($user),
+        ]);
     }
+
+    /**
+     * @OA\Post(
+     *      path="account/refer",
+     *      operationId="referUsers",
+     *      tags={"Account"},
+     *      summary="refer users",
+     *      description="refers users",
+     *      @OA\Response(
+     *          response=200,
+     *          description="referral emails have been successfully sent",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function referUsers(Request $request)
     {
-        try{
-            $validator = Validator::make($request->all(), [
-                'emails' => ['required'],
-                'emails.*.email' => ['required', 'email'],
+        $referUsersDTO = new ReferUsersDTO($request->all());
+        $user = $request->user();
+
+        foreach( $referUsersDTO->emails as $email) {
+            SendReferralEmailsJob::dispatch([
+                'email' => $email,
+                'referrer' => $user,
             ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            $user = $request->user();
-
-            foreach( $request->emails as $email) {
-                SendReferralEmailsJob::dispatch([
-                    'email' => $email,
-                    'referrer' => $user,
-                ]);
-            }
-            return $this->respondWithSuccess('referral emails have been successfully sent');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+        return $this->respondWithSuccess('referral emails have been successfully sent');
     }
+
+    /**
+     * @OA\Post(
+     *      path="users/{id}/follow",
+     *      operationId="followUser",
+     *      tags={"User"},
+     *      summary="follow user",
+     *      description="follow user",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have successfully followed this user",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="user",
+     *                           ref="#/components/schemas/User"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function followUser(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($id === $request->user()->id) {
-                return $this->respondBadRequest("You cannot follow yourself");
-            }
-
-            $user = User::where('id', $id)->first();
-            $user->followers()->syncWithoutDetaching([
-                $request->user()->id => [
-                    'id' => Str::uuid(),
-                ],
-            ]);
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $user = User::where('id', $user->id)
-            ->eagerLoadBaseRelations($user_id)
-            ->first();
-
-            NotifyFollowJob::dispatch([
-                'follower' => $request->user(),
-                'user' => $user,
-            ]);
-            return $this->respondWithSuccess('You have successfully followed this user', [
-                'user' => new UserResource($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if ($id === $request->user()->id) {
+            return $this->respondBadRequest("You cannot follow yourself");
         }
+
+        $user = User::where('id', $id)->first();
+        if (is_null($user)) {
+            return $this->respondBadRequest("User not found");
+        }
+
+        $followUserDTO = new FollowUserDTO([
+            'user' => $user,
+            'follower' => $request->user(),
+        ]);
+
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }        
+
+        $user = User::where('id', $user->id)->eagerLoadBaseRelations($user_id)->first();
+
+        
+        return $this->respondWithSuccess('You have successfully followed this user', [
+            'user' => new UserResource($user),
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="users/{id}/unfollow",
+     *      operationId="unFollowUser",
+     *      tags={"User"},
+     *      summary="unFollow user",
+     *      description="unFollow user",
+     *      @OA\Response(
+     *          response=200,
+     *          description="You have successfully unfollowed this user",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="user",
+     *                           ref="#/components/schemas/User"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function unfollowUser(Request $request, $id)
     {
-        try {
-            $validator = Validator::make(['id' => $id], [
-                'id' => ['required', 'string', 'exists:users,id,deleted_at,NULL'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            if ($id === $request->user()->id) {
-                return $this->respondBadRequest("You cannot unfollow yourself");
-            }
-
-            $user = User::where('id', $id)->first();
-            $user->followers()->detach($request->user()->id);
-
-            if ($request->user() == null || $request->user()->id == null) {
-                $user_id = '';
-            } else {
-                $user_id = $request->user()->id;
-            }
-
-            $user = User::where('id', $user->id)
-            ->eagerLoadBaseRelations()
-            ->first();
-            return $this->respondWithSuccess('You have successfully followed this user', [
-                'user' => new UserResource($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if ($id === $request->user()->id) {
+            return $this->respondBadRequest("You cannot unfollow yourself");
         }
+
+        $user = User::where('id', $id)->first();
+        if (is_null($user)) {
+            return $this->respondBadRequest("User not found");
+        }
+
+        $user->followers()->detach($request->user()->id);
+
+        $user_id = '';
+        if (! is_null($request->user())) {
+            $user_id = $request->user()->id;
+        }  
+
+        $user = User::where('id', $user->id)->eagerLoadBaseRelations()->first();
+
+        return $this->respondWithSuccess('You have successfully unfollowed this user', [
+            'user' => new UserResource($user),
+        ]);
     }
+
+     /**
+     * @OA\Get(
+     *      path="account/",
+     *      operationId="showAccount",
+     *      tags={"Account"},
+     *      summary="Show Account",
+     *      description="Show Account",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Account retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function showAccount(Request $request)
     {
-        try {
-            $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $request->user()->id)->first();
-            return $this->respondWithSuccess('Account retrieved successfully', [
-                'user' => new UserResourceWithSensitive($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $request->user()->id)->first();
+        return $this->respondWithSuccess('Account retrieved successfully', [
+            'user' => new UserResourceWithSensitive($user),
+        ]);
     }
+
+    /**
+     * @OA\Delete(
+     *      path="account/",
+     *      operationId="deleteAccount",
+     *      tags={"Account"},
+     *      summary="Delete Account",
+     *      description="Delete Account",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Account deleted successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
 
     public function deleteAccount(Request $request)
     {
-        try {
-            $user = $request->user();
-            $request->user()->delete();
-            // TO DO: mark all user's contents as unavailable
-            // TO DO: ensure that subscribed users cannot renew any subscriptions if user is deleted
-            return $this->respondWithSuccess('Account deleted successfully', [
-                'user' => new UserResourceWithSensitive($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        $user = $request->user();
+        $request->user()->delete();
+        // TO DO: mark all user's contents as unavailable
+        // TO DO: ensure that subscribed users cannot renew any subscriptions if user is deleted
+        return $this->respondWithSuccess('Account deleted successfully', [
+            'user' => new UserResourceWithSensitive($user),
+        ]);
     }
+
+    /**
+     * @OA\Put(
+     *      path="account/password",
+     *      operationId="updatePassword",
+     *      tags={"Account"},
+     *      summary="Update Password",
+     *      description="Update Password",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Password changed successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function updatePassword(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'old' => ['required', 'string'],
-                'password' => ['required', 'string', 'min:4', 'confirmed'],
-            ]);
+        $updatePasswordDTO = new UpdatePasswordDTO($request->all());
+        $user = $request->user();
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            $user = $request->user();
-
-            if (Hash::check($request->old, $user->password)) {
-                $user->password = Hash::make($request->password);
-                $user->save();
-                $user = User::with('roles', 'profile_picture', 'wallet', 'referrer')->withCount('digiversesCreated')->where('id', $user->id)->first();
-                return $this->respondWithSuccess('Password changed successfully', ['user' => new UserResourceWithSensitive($user)]);
-            } else {
-                return $this->respondBadRequest('Password provided is not correct.');
-            }
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        if (Hash::check($updatePasswordDTO->old, $user->password)) {
+            $user->password = Hash::make($updatePasswordDTO->password);
+            $user->save();
+            $user = User::with('roles', 'profile_picture', 'wallet', 'referrer')->withCount('digiversesCreated')->where('id', $user->id)->first();
+            return $this->respondWithSuccess('Password changed successfully', ['user' => new UserResourceWithSensitive($user)]);
+        } else {
+            return $this->respondBadRequest('Password provided is not correct.');
         }
     }
+
+    /**
+     * @OA\Post(
+     *      path="account/profile",
+     *      operationId="updateBasicData",
+     *      tags={"Account"},
+     *      summary="Update basic data",
+     *      description="Update Basic Data",
+     *      @OA\Response(
+     *          response=200,
+     *          description="User updated successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function updateBasicData(Request $request)
     {
-        try {
-            $validator = Validator::make(array_merge($request->all()), [
-                'name' => ['sometimes', 'nullable', 'string' ],
-                'username' => ['sometimes', 'nullable', 'regex:/^[A-Za-z0-9_]*$/'],
-                'dob' => ['sometimes', 'nullable', 'date'],
-                'profile_picture' => ['sometimes', 'nullable', 'string', 'exists:assets,id', new AssetTypeRule('image')],
-                'bio' => ['sometimes', 'nullable', 'string'],
-            ]);
+        $user = $request->user();
+        $updateBasicDataDTO = new UpdateBasicDataDTO(array_merge($request->all(), ['user' => $user]));
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+        if (isset($updateBasicDataDTO->username) && ! is_null($updateBasicDataDTO->username)) {
+            $test_username = User::where('username', $updateBasicDataDTO->username)->first();
+            if (! is_null($test_username) && $test_username->id !== $request->user()->id) {
+                return $this->respondBadRequest('Username is already taken');
             }
-            if (isset($request->username) && ! is_null($request->username)) {
-                $test_username = User::where('username', $request->username)->first();
-                if (! is_null($test_username) && $test_username->id !== $request->user()->id) {
-                    return $this->respondBadRequest('Username is already taken');
-                }
-            }
-
-            $user = $request->user();
-
-            $user->update($request->only(['name', 'email', 'dob', 'bio']));
-
-            if (! is_null($request->username)) {
-                $user->username = $request->username;
-                $user->save();
-            }
-
-            if (! is_null($request->profile_picture)) {
-                $oldPicture = $user->profile_picture()->first();
-                if (! is_null($oldPicture)) {
-                    $user->profile_picture()->detach($oldPicture->id);
-                    $oldPicture->delete();
-                }
-                $user->profile_picture()->attach($request->profile_picture, [
-                    'id' => Str::uuid(),
-                    'purpose' => 'profile-picture',
-                ]);
-            }
-            $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $user->id)->first();
-            return $this->respondWithSuccess('User updated successfully', [
-                'user' => new UserResourceWithSensitive($user),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
+
+        $user = UpdateBasicDataInteractor::execute($updateBasicDataDTO);    
+        $user = User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', $user->id)->first();
+        return $this->respondWithSuccess('User updated successfully', [
+            'user' => new UserResourceWithSensitive($user),
+        ]);
     }
+
+    /**
+     * @OA\Post(
+     *      path="account/wishlist",
+     *      operationId="addItemToWishlist",
+     *      tags={"Account"},
+     *      summary="Add Item to Wishlist",
+     *      description="Add Item to Wishlist",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Items successfully added to wishlist",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function addItemsToWishList(Request $request)
     {
-        try {
-            $validator = Validator::make($request->input(), [
-                'items' => ['required'],
-                'items.*.id' => ['required', 'string' ],
-                'items.*.type' => ['required', 'string', 'in:collection,content'],
-            ]);
+        $addItemsToWishListDTO = new AddItemsToWishListDTO($request->all());
+        $wishlist = AddItemsToWishListInteractor::execute($addItemsToWishListDTO);        
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
 
-            foreach ($request->items as $item) {
-                $itemModel = null;
-                switch ($item['type']) {
-                    case 'content':
-                        $itemModel = Content::where('id', $item['id'])->first();
-                        break;
-                    case 'collection':
-                        $itemModel = Collection::where('id', $item['id'])->first();
-                        break;
-                }
-
-                if (is_null($itemModel)) {
-                    continue;
-                }
-                //ensure the user has not purchased the item or added it already
-                $wishlistItem = Userable::where('user_id', $request->user()->id)->where('userable_type', $item['type'])->where('userable_id', $itemModel->id)->first();
-                if (is_null($wishlistItem)) {
-                    Userable::create([
-                        'user_id' => $request->user()->id,
-                        'status' => 'wishlist',
-                        'userable_type' => $item['type'],
-                        'userable_id' => $itemModel->id,
-                    ]);
-                }
-            }
-
-            $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
-
-            return $this->respondWithSuccess(
-                'Items successfully added to wishlist',
-                [
-                'wishlist' => $wishlist,
-                ]
-            );
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Items successfully added to wishlist', [
+            'wishlist' => $wishlist,
+        ]);
     }
+
+    /**
+     * @OA\Delete(
+     *      path="account/wishlist",
+     *      operationId="removeItemsFromWishlist",
+     *      tags={"Account"},
+     *      summary="Remove Items From Wishlist",
+     *      description="Remove Items From Wishlist",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Items successfully removed from wishlist",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function removeItemsFromWishlist(Request $request)
     {
-        try {
-            $validator = Validator::make($request->input(), [
-                'items' => ['required'],
-                'items.*.id' => ['required', 'string' ],
-                'items.*.type' => ['required', 'string', 'in:collection,content'],
-            ]);
+        $addItemsToWishListDTO = new AddItemsToWishListDTO($request->all());
+        $wishlist = RemoveItemsFromWishListInteractor::execute($addItemsToWishListDTO);  
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
 
-            foreach ($request->items as $item) {
-                $itemModel = null;
-                switch ($item['type']) {
-                    case 'content':
-                        $itemModel = Content::where('id', $item['id'])->first();
-                        break;
-                    case 'collection':
-                        $itemModel = Collection::where('id', $item['id'])->first();
-                        break;
-                }
-
-                if (is_null($itemModel)) {
-                    continue;
-                }
-                //ensure the user has not purchased the item or added it already
-                $wishlistItem = Userable::where('user_id', $request->user()->id)->where('userable_type', $item['type'])->where('userable_id', $itemModel->id)->first();
-                if (! is_null($wishlistItem)) {
-                    $wishlistItem->delete();
-                }
-            }
-
-            $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
-
-            return $this->respondWithSuccess(
-                'Items successfully removed from wishlist',
-                [
-                'wishlist' => $wishlist,
-                ]
-            );
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Items successfully removed from wishlist', [
+            'wishlist' => $wishlist,
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="account/wishlist",
+     *      operationId="getWishlist",
+     *      tags={"Account"},
+     *      summary="Get Wishlist",
+     *      description="Get Wishlist",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Wishlist retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function getWishlist(Request $request)
     {
-        try {
-            $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
+        $wishlist = Userable::where('user_id', $request->user()->id)->where('status', 'wishlist')->with('userable', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags', 'userable.cover')->get();
 
-            return $this->respondWithSuccess('Wishlist retrieved successfully', [
-                'wishlist' => $wishlist,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Wishlist retrieved successfully', [
+            'wishlist' => $wishlist,
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="account/revenues",
+     *      operationId="listRevenues",
+     *      tags={"Account"},
+     *      summary="List Revenues",
+     *      description="List Revenues",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Revenues retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function listRevenues(Request $request)
     {
-        try {
-            $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
-            $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
+        $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
+        $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
 
-            $revenues = $request->user()->revenues()->with('revenueable')->where('revenue_from', 'sale')->orderBy('created_at', 'desc')->paginate($limit, ['*'], 'page', $page);
-            return $this->respondWithSuccess('Revenues retrieved successfully', [
-                'revenues' => RevenueResource::collection($revenues),
-                'current_page' => (int) $revenues->currentPage(),
-                'items_per_page' => (int) $revenues->perPage(),
-                'total' => (int) $revenues->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        $revenues = $request->user()->revenues()->with('revenueable')->where('revenue_from', 'sale')->orderBy('created_at', 'desc')->paginate($limit, ['*'], 'page', $page);
+        return $this->respondWithSuccess('Revenues retrieved successfully', [
+            'revenues' => RevenueResource::collection($revenues),
+            'current_page' => (int) $revenues->currentPage(),
+            'items_per_page' => (int) $revenues->perPage(),
+            'total' => (int) $revenues->total(),
+        ]);
     }
+
+    /**
+     * @OA\Get(
+     *      path="account/notifications",
+     *      operationId="getNotifications",
+     *      tags={"Account"},
+     *      summary="Get Notifications",
+     *      description="Get Notifications",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Notifications retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function getNotifications(Request $request)
-    {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
+    {   
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
 
-            $max_items_count = Constants::MAX_ITEMS_LIMIT;
-            $validator = Validator::make([
-                'page' => $page,
-                'limit' => $limit,
-            ], [
-                'page' => ['required', 'integer', 'min:1'],
-                'limit' => ['required', 'integer', 'min:1', "max:{$max_items_count}"],
-            ]);
+        $getNotificationsDTO = new GetNotificationsDTO([
+            'page' => $page,
+            'limit' => $limit,
+        ]); 
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
+        $notifications = $request->user()->notifications()->with('notifier', 'notifier.profile_picture', 'notificable')->orderBy('notifications.created_at', 'desc')
+        ->paginate($getNotificationsDTO->limit, ['*'], 'page', $getNotificationsDTO->page);
 
-            $notifications = $request->user()->notifications()->with('notifier', 'notifier.profile_picture', 'notificable')->orderBy('notifications.created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Notifications retrieved successfully', [
-                'notifications' => NotificationResource::collection($notifications),
-                'current_page' => (int) $notifications->currentPage(),
-                'items_per_page' => (int) $notifications->perPage(),
-                'total' => (int) $notifications->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Notifications retrieved successfully', [
+            'notifications' => NotificationResource::collection($notifications),
+            'current_page' => (int) $notifications->currentPage(),
+            'items_per_page' => (int) $notifications->perPage(),
+            'total' => (int) $notifications->total(),
+        ]);
     }
+
+    /**
+     * @OA\Patch(
+     *      path="account/notifications",
+     *      operationId="markAllNotificationsAsRead",
+     *      tags={"Account"},
+     *      summary="Mark All Notifications As Read",
+     *      description="Mark All Notifications As Read",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Notifications have been successfully marked as read",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function markAllNotificationsAsRead(Request $request)
     {
-        try {
-            $notifications = $request->user()->notifications()->where('viewed', 0)->get();
-            foreach ($notifications as $notification) {
-                $notification->viewed = 1;
-                $notification->save();
-            }
-
-            return $this->respondWithSuccess('Notifications have been successfully marked as read');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $notifications = $request->user()->notifications()->where('viewed', 0)->get();
+        foreach ($notifications as $notification) {
+            $notification->viewed = 1;
+            $notification->save();
         }
+
+        return $this->respondWithSuccess('Notifications have been successfully marked as read');
     }
+
+    /**
+     * @OA\Get(
+     *      path="account/purchased-items",
+     *      operationId="GetPurchasedItems",
+     *      tags={"Account"},
+     *      summary="Get Purchased Items",
+     *      description="Get Purchased Items",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Items retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="account",
+     *                           ref="#/components/schemas/Account"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+    
 
     public function getPurchasedItems(Request $request)
     {
-        try {
-            $items = Userable::where('user_id', $request->user()->id)->where(function ($query) {
-                $query->where('status', 'available')->orWhere('status', 'subscription-ended')->orWhere('status', 'content-deleted');
-            })->with('userable', 'userable.cover', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags')->with('subscription')->get();
+        $items = Userable::where('user_id', $request->user()->id)->where(function ($query) {
+            $query->where('status', 'available')->orWhere('status', 'subscription-ended')->orWhere('status', 'content-deleted');
+        })->with('userable', 'userable.cover', 'userable.prices', 'userable.prices.continent', 'userable.prices.country', 'userable.tags')->with('subscription')->get();
 
-            return $this->respondWithSuccess('Items retrieved successfully', [
-                'items' => $items,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Items retrieved successfully', [
+            'items' => $items,
+        ]);
     }
 
     public function addItemsToCart(Request $request)
@@ -1421,19 +1754,53 @@ class UserController extends Controller
             return $this->respondInternalError('Oops, an error occurred. Please try again later.');
         }
     }
+
+    /**
+     * @OA\Get(
+     *      path="external-community/exports",
+     *      operationId="exportExternalCommunity",
+     *      tags={"ExternalCommunity"},
+     *      summary="Export External Community",
+     *      description="Export External Community",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Community exported successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="external-community",
+     *                           ref="#/components/schemas/ExternalCommunity"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
     
     public function exportExternalCommunity(Request $request)
     {
-        try {
-            ExportExternalCommunityJob::dispatch([
-                'user' => $request->user(),
-            ]);
-            return $this->respondWithSuccess('Community exported successfully');
-
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        ExportExternalCommunityJob::dispatch([
+            'user' => $request->user(),
+        ]);
+        return $this->respondWithSuccess('Community exported successfully');
     }
 
     public function cancelRecurrentTipping(Request $request, $id)
@@ -1477,25 +1844,59 @@ class UserController extends Controller
         }
     }
 
+    /**
+     * @OA\Get(
+     *      path="external-community",
+     *      operationId="listExternalCommunity",
+     *      tags={"ExternalCommunity"},
+     *      summary="List External Community",
+     *      description="List External Community",
+     *      @OA\Response(
+     *          response=200,
+     *          description="community retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="external-community",
+     *                           ref="#/components/schemas/ExternalCommunity"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function listExternalCommunity(Request $request) 
     {
-        try {
-            $page = $request->query('page', 1);
-            $limit = $request->query('limit', 10);
-            
-            $externalCommunity = $request->user()->externalCommunities()->with('owner')
-            ->paginate($limit, ['*'], 'page', $page);
+        $page = $request->query('page', 1);
+        $limit = $request->query('limit', 10);
+        
+        $externalCommunity = $request->user()->externalCommunities()->with('owner')
+        ->paginate($limit, ['*'], 'page', $page);
 
-            return $this->respondWithSuccess('community retrieved successfully', [
-                'externalCommunity' => ExternalCommunityResource::collection($externalCommunity),
-                'current_page' => (int) $externalCommunity->currentPage(),
-                'items_per_page' => (int) $externalCommunity->perPage(),
-                'total' => (int) $externalCommunity->total(),
-            ]);
-
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('community retrieved successfully', [
+            'externalCommunity' => ExternalCommunityResource::collection($externalCommunity),
+            'current_page' => (int) $externalCommunity->currentPage(),
+            'items_per_page' => (int) $externalCommunity->perPage(),
+            'total' => (int) $externalCommunity->total(),
+        ]);
     }
 }
