@@ -132,7 +132,7 @@ test('unavailable contents get returned if user is owner', function()
             ->assertJsonStructure(MockData\Content::generateGetDigiverseContentsResponse());
             $contents = $response->getData()->data->contents;
             $this->assertTrue(count($contents) === 4);
-    });
+});
 
     test('pagination works', function()
     {

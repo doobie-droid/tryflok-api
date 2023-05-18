@@ -7,6 +7,7 @@ use App\DTOs\Users\Requests\AddItemsToWishListDTO;
 use App\DTOs\DTOInterface;
 use InvalidArgumentException;
 use Illuminate\Support\Facades\Auth;
+use App\Models;
 
 class AddItemsToWishListInteractor implements InteractorInterface
 {

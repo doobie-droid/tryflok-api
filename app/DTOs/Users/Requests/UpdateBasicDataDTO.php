@@ -52,6 +52,7 @@ class UpdateBasicDataDTO extends DTOAbstract implements DTOInterface
      */
     public $bio;
     public $user;
+    public $email;
 
     protected function configureValidatorRules(): array
     {
@@ -77,6 +78,7 @@ class UpdateBasicDataDTO extends DTOAbstract implements DTOInterface
         $this->profile_picture = $data['profile_picture'] ?? null;
         $this->bio = $data['bio'] ?? null;
         $this->user = $data['user'] ?? null;
+        $this->email = $data['email'] ?? null;
         return true;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Interactors\Users;
 use App\Interactors\InteractorInterface;
 use App\DTOs\Users\Requests\JoinExternalCommunityDTO;
 use App\DTOs\DTOInterface;
+use App\Models;
 use InvalidArgumentException;
 use Illuminate\Support\Facades\Auth;
 

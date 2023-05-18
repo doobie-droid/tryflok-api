@@ -69,7 +69,6 @@ class LoginDTO extends DTOAbstract implements DTOInterface
         $this->password = $data['password'] ?? null;
         $this->notification_token_provider = $data['notification_token_provider'] ?? null;
         $this->notification_token = $data['notification_token'] ?? null;
-
         return true;
     }
 }

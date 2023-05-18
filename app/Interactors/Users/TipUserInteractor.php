@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Jobs\Users\NotifyTipping as NotifyTippingJob;
 use App\Constants\Constants;
 use Illuminate\Support\Facades\DB;
+use App\Models;
 use Illuminate\Support\Facades\Log;
 
 class TipUserInteractor implements InteractorInterface

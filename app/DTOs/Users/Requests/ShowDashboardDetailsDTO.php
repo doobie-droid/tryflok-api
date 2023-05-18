@@ -23,7 +23,7 @@ class ShowDashboardDetailsDTO extends DTOAbstract implements DTOInterface
     {
         return [];
     }
-
+    
     protected function map(array $data): bool
     {
         $this->subscribers_graph_start_date = $data['subscribers_graph_start_date'] ?? null;

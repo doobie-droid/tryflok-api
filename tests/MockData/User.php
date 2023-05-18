@@ -215,7 +215,7 @@ class User
         'digiverses_created_count',
         'phone_number',
         'profile_picture' => [
-            'url',
+            // 'url',   
         ],
         'wallet' => [
             'balance',

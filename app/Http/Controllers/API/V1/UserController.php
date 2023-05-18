@@ -49,6 +49,7 @@ use App\DTOs\Users\Queries\ShowUserQueryDTO;
 use App\Queries\Users\ShowUserQuery;
 use App\DTOs\Users\Queries\FollowUserQueryDTO;
 use App\Interactors\Users\FollowUserInteractor;
+use App\DTOs\Users\Requests\UpdateBasicDataDTO;
 use App\Interactors\Users\UpdateBasicDataInteractor;
 use App\DTOs\Users\Requests\UpdatePasswordDTO;
 use App\DTOs\Users\Requests\AddItemsToWishListDTO;
@@ -58,6 +59,7 @@ use App\DTOs\Users\Requests\GetNotificationsDTO;
 use App\DTOs\Users\Requests\ImportExternalCommunityDTO;
 use App\DTOs\Users\Requests\LeaveExternalCommunityDTO;
 use App\DTOs\Users\Requests\JoinExternalCommunityDTO;
+use App\Interactors\Users\JoinExternalCommunityInteractor;
 use App\DTOs\Users\Requests\AnonymousUserTipDTO;
 use App\DTOs\Users\Requests\ListUsersDTO;
 use App\Queries\Users\ListUsersQuery;
@@ -67,6 +69,8 @@ use App\DTOs\Users\Requests\RemovePaymentAccountDTO;
 use App\DTOs\Users\Requests\TipUserDTO;
 use App\Interactors\Users\TipUserInteractor;
 use App\DTOs\Users\Requests\CancelRecurrentTippingDTO;
+use App\DTOs\Users\Requests\ShowDashboardDetailsDTO;
+use App\Queries\Users\ShowDashboardDetailsQuery;
 
 class UserController extends Controller
 {
@@ -206,7 +210,10 @@ class UserController extends Controller
             $user_id = $request->user()->id;
         }
 
-        $showUserQueryDTO = new ShowUserQueryDTO(['user_id' => $user_id]);
+        $showUserQueryDTO = new ShowUserQueryDTO([
+            'user_id' => $user_id,
+            'user' => $user
+        ]);
         $user = ShowUserQuery::execute($showUserQueryDTO);
    
         return $this->respondWithSuccess('User retrieved successfully', [
@@ -379,10 +386,12 @@ class UserController extends Controller
             return $this->respondBadRequest("User not found");
         }
 
-        $followUserDTO = new FollowUserDTO([
+        $followUserDTO = new FollowUserQueryDTO([
             'user' => $user,
             'follower' => $request->user(),
         ]);
+
+        FollowUserInteractor::execute($followUserDTO);
 
         $user_id = '';
         if (! is_null($request->user())) {
@@ -390,8 +399,7 @@ class UserController extends Controller
         }        
 
         $user = User::where('id', $user->id)->eagerLoadBaseRelations($user_id)->first();
-
-        
+  
         return $this->respondWithSuccess('You have successfully followed this user', [
             'user' => new UserResource($user),
         ]);
@@ -1661,8 +1669,8 @@ class UserController extends Controller
             'month_tips' => $request->user()->revenues()->where('revenue_from', 'tip')->whereDate('created_at', '>=', now()->startOfMonth())->sum('benefactor_share'),
             'total_sales' => $request->user()->revenues()->where('revenue_from', 'sale')->sum('benefactor_share'),
             'month_sales' => $request->user()->revenues()->where('revenue_from', 'sale')->whereDate('created_at', '>=', now()->startOfMonth())->sum('benefactor_share'),
-            'total_subscribers' => $dashboardDetails['total_subscribers_count'],
-            'month_subscribers' => $dashboardDetails['month_subscribers_count'],
+            'total_subscribers' => $dashboardDetails['total_subscribers'],
+            'month_subscribers' => $dashboardDetails['month_subscribers'],
             'subscription_graph' => $dashboardDetails['subscription_graph'],
         ]);
     }

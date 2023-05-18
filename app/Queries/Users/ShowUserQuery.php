@@ -9,8 +9,8 @@ use App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
-class ShowUserQuery implements QueryInterface {
-    public static function execute(DTOInterface $dto): Builder
+class ShowUserQuery {
+    public static function execute(DTOInterface $dto): Models\User
     {
         if (! ($dto instanceof ShowUserQueryDTO)) {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', ShowUserQueryDTO::class, get_class($dto)));
@@ -28,7 +28,7 @@ class ShowUserQuery implements QueryInterface {
             },
         ])
         ->with('tags')
-        ->withCount('followers', 'following')->where('id', $user->id)->first();
+        ->withCount('followers', 'following')->where('id', $dto->user->id)->first();
 
         return $user;
     }

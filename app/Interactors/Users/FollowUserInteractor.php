@@ -23,7 +23,7 @@ class FollowUserInteractor implements InteractorInterface
         ]);
 
         NotifyFollowJob::dispatch([
-            'follower' => $dto->follower->id,
+            'follower' => $dto->follower,
             'user' => $dto->user,
         ]);
 

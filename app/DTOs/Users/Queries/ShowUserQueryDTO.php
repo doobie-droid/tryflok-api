@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 class ShowUserQueryDTO extends DTOAbstract implements DTOInterface
 {   
     public $user_id;
+    public $user;
 
     protected function configureValidatorRules(): array
     {
@@ -23,6 +24,7 @@ class ShowUserQueryDTO extends DTOAbstract implements DTOInterface
     protected function map(array $data): bool
     {
         $this->user_id = $data['user_id'] ?? null;
+        $this->user = $data['user'] ?? null;
         return true;
     }
 }
