@@ -1000,13 +1000,12 @@ class ContentController extends Controller
             'user_id' => $user_id,
         ]);
 
-        $contents = TrendingContentQuery::execute($queryContentDTO);
+        $contents = ContentQuery::execute($queryContentDTO);
       
         $contents = $contents
             ->eagerLoadBaseRelations($user_id)
             ->orderBy("contents.{$listContentDTO->order_by}", $listContentDTO->order_direction)
             ->paginate($listContentDTO->limit, ['*'], 'page', $listContentDTO->page);
-
             return $this->respondWithSuccess('Contents retrieved successfully', [
                 'contents' => ContentResource::collection($contents),
                 'current_page' => (int) $contents->currentPage(),

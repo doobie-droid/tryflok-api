@@ -17,18 +17,30 @@ class DigiverseCollectionQuery implements QueryInterface {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', DigiverseQueryDTO::class, get_class($dto)));
         }
 
-        $collections = $dto->digiverse->collections()->whereNull('archived_at');
-
-        if ($dto->user_id !== $dto->digiverse->user_id) {
-            $collections = $collections->where('is_available', 1)->where('approved_by_admin', 1);
-        }  
+        $collections = Models\Collection::query();
 
         $collections = self::filter_by_search_keywords($collections, $dto->keywords);
         $collections = self::filter_by_tags($collections, $dto->tags);
         $collections = self::filter_by_creators($collections, $dto->creators);
         $collections = self::filter_by_types($collections, $dto->types);
+        $contents = self::filter_by_archived_at($collections);
+        $contents = self::filter_by_availability($collections, $dto->digiverse->user_id, $dto->user_id);
 
         return $collections;
+    }
+
+    private static function filter_by_availability(Builder $builder, string $digiverse_user_id, string $user_id)
+    {
+        if ($user_id !== $digiverse->user_id) {
+            $builder = $builder->where('is_available', 1)->where('approved_by_admin', 1);
+        }  
+        return $builder;
+    }    
+
+    private static function filter_by_archived_at(Builder $builder)
+    {
+        $builder = $builder->whereNull('archived_at');
+        return $builder;
     }
 
     private static function filter_by_keywords(Builder $builder, string $keywords): Builder

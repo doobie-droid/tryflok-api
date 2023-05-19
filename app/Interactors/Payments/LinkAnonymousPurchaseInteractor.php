@@ -9,7 +9,7 @@ use App\Models;
 use InvalidArgumentException;
 use Illuminate\Support\Facades\Auth;
 
-class PayViaWalletInteractor implements InteractorInterface
+class LinkAnonymousPurchaseInteractor implements InteractorInterface
 {
     public static function execute(DTOInterface $dto): mixed
     {
