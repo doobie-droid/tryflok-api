@@ -2,12 +2,33 @@
 
 namespace App\Enums;
 
-enum NotificationTokenProvider: string implements EnumInterface
+/**
+ * NotificationTokenProvider enum class representing the possible notification token providers.
+ */
+class NotificationTokenProvider
 {
-    case Firebase = 'firebase';
+    private const FIREBASE = 'firebase';
 
+    /**
+     * Get all the available enum values.
+     *
+     * @return array
+     */
     public static function values(): array
     {
-        return array_column(self::cases(), 'value');
+        return [
+            self::FIREBASE,
+        ];
+    }
+
+    /**
+     * Check if a given value is a valid enum value.
+     *
+     * @param string $value
+     * @return bool
+     */
+    public static function isValid(string $value): bool
+    {
+        return in_array($value, self::values(), true);
     }
 }
