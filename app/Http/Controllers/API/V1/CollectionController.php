@@ -628,8 +628,6 @@ class CollectionController extends Controller
         $limit = $request->query('limit', 10);
 
         $keyword = urldecode($request->query('keyword', ''));
-        $keywords = explode(' ', $keyword);
-        $keywords = array_diff($keywords, ['']);
 
         $types = $request->query('types', '');
         $types = explode(',', urldecode($types));
@@ -651,7 +649,7 @@ class CollectionController extends Controller
 
         $activeLiveContent = $request->query('active_live_content', 'false');
 
-        $listDigiverseDTO = new ListDigiverseDTO(array_merge($request->only([
+        $listDigiverseDTO = new ListDigiverseDTO([
             'page' => $page,
             'limit' => $limit,
             'keyword' => $keyword,
@@ -662,8 +660,8 @@ class CollectionController extends Controller
             'order_by' => $orderBy,
             'order_direction' => $orderDirection,
             'types' => $types,
-        ]), 
-        ['digiverse' => $digiverse]));  
+            'digiverse' => $digiverse
+        ]);  
 
         $queryDigiverseCollectionDTO = new DigiverseQueryDTO([
             'page' => $listDigiverseDTO->page,

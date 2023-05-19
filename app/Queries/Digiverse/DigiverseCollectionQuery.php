@@ -19,7 +19,7 @@ class DigiverseCollectionQuery implements QueryInterface {
 
         $collections = Models\Collection::query();
 
-        $collections = self::filter_by_search_keywords($collections, $dto->keywords);
+        $collections = self::filter_by_search_keywords($collections, $dto->keyword);
         $collections = self::filter_by_tags($collections, $dto->tags);
         $collections = self::filter_by_creators($collections, $dto->creators);
         $collections = self::filter_by_types($collections, $dto->types);
@@ -43,8 +43,10 @@ class DigiverseCollectionQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_keywords(Builder $builder, string $keywords): Builder
+    private static function filter_by_keywords(Builder $builder, string $keyword): Builder
     {
+        $keywords = explode(' ', $keyword);
+        $keywords = array_diff($keywords, ['']);
         if (!empty($keywords)) {
             $collections = $collections->where(function ($query) use ($keywords) {
                 $query->where('title', 'LIKE', "%{$keywords[0]}%")
@@ -58,7 +60,7 @@ class DigiverseCollectionQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_tags(Builder $builder, string $tags): Builder
+    private static function filter_by_tags(Builder $builder, array $tags): Builder
     {
         if (!empty($tags)) {
             $collections = $builder->whereHas('tags', function (Builder $query) use ($tags) {
@@ -68,7 +70,7 @@ class DigiverseCollectionQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_creators(Builder $builder, string $creators): Builder
+    private static function filter_by_creators(Builder $builder, array $creators): Builder
     {
         if (!empty($creators)) {
             $collections = $builder->whereIn('user_id', $creators);
@@ -76,7 +78,7 @@ class DigiverseCollectionQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function filter_by_types(Builder $builder, string $types): Builder
+    private static function filter_by_types(Builder $builder, array $types): Builder
     {
         if (!empty($types)) {
             $collections = $builder->whereIn('type', $types);
