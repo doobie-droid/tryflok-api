@@ -104,7 +104,7 @@ test('unavailable contents do not get returned if user is not owner', function()
         $response->assertStatus(200);
         $contents = $response->getData()->data->contents;
         $this->assertEquals($contents, []);
-})->skip();
+});
 
 test('unavailable contents does not get returned even if user is owner', function()
 {
@@ -118,7 +118,7 @@ test('unavailable contents does not get returned even if user is owner', functio
         $response->assertStatus(200);
         $contents = $response->getData()->data->contents;
         $this->assertEquals($contents, []);
-})->skip();
+});
 
 test('pagination works', function()
 {
@@ -146,7 +146,7 @@ test('pagination works', function()
         $contents = $response->getData()->data->contents;
         $this->assertTrue(count($contents) === 1);
         $this->assertArrayHasObjectWithElementValue($contents, $content3, 'id');
-})->skip();
+});
 
 test('filter by tags work', function()
 {
@@ -298,4 +298,4 @@ test('contents whose lives ended more than two hours ago do not get returned', f
         $response->assertStatus(200);
         $contents = $response->getData()->data->contents;
         $this->assertEquals($contents, []); 
-})->skip();
+});

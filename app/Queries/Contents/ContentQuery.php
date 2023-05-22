@@ -16,25 +16,37 @@ class ContentQuery implements QueryInterface {
         if (! ($dto instanceof DigiverseQueryDTO)) {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', DigiverseQueryDTO::class, get_class($dto)));
         }
-
-        $contents = $dto->collection->contents()
-        ->whereNull('archived_at')
-        ->where(function ($query) {
-            $query->whereNull('live_ended_at')->orWhere('live_ended_at', '>=', now()->subHours(2));
-        });
-
-        if ($dto->user_id !== $collection->user_id) {
-            $contents = $contents->where('is_available', 1)->where('approved_by_admin', 1);
-        }
-
+        $contents = Models\Content::query();
+        
         $contents = self::filter_by_search_keywords($contents, $dto->keyword);
         $contents = self::filter_by_tags($contents, $dto->tags);
         $contents = self::filter_by_creators($contents, $dto->creators);
         $contents = self::types($contents, $dto->types);
         $contents = self::active_live_content($contents, $dto->active_live_content);
-        $contents = self::challenge_only($contents, $dto->challenge_only);
+        $contents = self::filter_by_challenge_only($contents, $dto->challenge_only);
+        $contents = self::filter_by_date($contents);
+        $contents = self::filter_by_availability($contents, $dto->collection->user_id, $dto->user_id);
 
         return $contents;
+    }
+
+    private static function filter_by_date(Builder $builder) 
+    {
+        $builder = $builder
+        ->whereNull('archived_at')
+        ->where(function ($query) {
+            $query->whereNull('live_ended_at')->orWhere('live_ended_at', '>=', now()->subHours(2));
+        });
+
+        return $builder;
+    }
+
+    private static function filter_by_availability(Builder $builder, $collection_user_id, $user_id)
+    {
+        if ($user_id !== $collection_user_id) {
+            $builder = $builder->where('is_available', 1)->where('approved_by_admin', 1);
+        }
+        return $builder;
     }
 
     private static function filter_by_search_keywords(Builder $builder, string $keyword): Builder
@@ -72,7 +84,7 @@ class ContentQuery implements QueryInterface {
         return $builder;
     }
 
-    private static function types(Builder $builder, string $types): Builder
+    private static function types(Builder $builder, array $types): Builder
     {
         if (!empty($types)) {
             $builder = $builder->whereIn('type', $types);

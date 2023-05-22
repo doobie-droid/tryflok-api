@@ -20,6 +20,8 @@ use App\Jobs\Payment\AnonymousPurchase as AnonymousPurchaseJob;
 use Illuminate\Support\Str;
 use App\Http\Resources\ContentResource;
 use App\DTOs\Payments\Requests\MakeAnonymousPurchaseDTO;
+use App\DTOs\Payments\Requests\LinkAnonymousPurchaseDTO;
+use App\Interactors\Payments\LinkAnonymousPurchaseInteractor;
 
 class AnonymousPurchaseController extends Controller
 {

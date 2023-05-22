@@ -76,26 +76,21 @@ class ReviewController extends Controller
 
     public function listReviews(Request $request, $id)
     {
-        try {
-            $review = Review::where('id', $id)->first();
-            if (is_null($review)) {
-                return $this->respondBadRequest('Invalid review ID supplied');
-            }
-            $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
-            $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
-            if ($limit > Constants::MAX_ITEMS_LIMIT) {
-                $limit = Constants::MAX_ITEMS_LIMIT;
-            }
-
-            $reviews = $review->reviews()->with('user', 'user.profile_picture', 'user.roles')
-            ->orderBy('created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
-            return $this->respondWithSuccess('Reviews retrieved successfully', [
-                'reviews' => $reviews,
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $review = Review::where('id', $id)->first();
+        if (is_null($review)) {
+            return $this->respondBadRequest('Invalid review ID supplied');
         }
+        $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
+        $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
+        if ($limit > Constants::MAX_ITEMS_LIMIT) {
+            $limit = Constants::MAX_ITEMS_LIMIT;
+        }
+
+        $reviews = $review->reviews()->with('user', 'user.profile_picture', 'user.roles')
+        ->orderBy('created_at', 'desc')
+        ->paginate($limit, ['*'], 'page', $page);
+        return $this->respondWithSuccess('Reviews retrieved successfully', [
+            'reviews' => $reviews,
+        ]);
     }
 }

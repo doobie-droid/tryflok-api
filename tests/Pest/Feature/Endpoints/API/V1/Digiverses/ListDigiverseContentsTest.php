@@ -134,8 +134,8 @@ test('unavailable contents get returned if user is owner', function()
             $this->assertTrue(count($contents) === 4);
 });
 
-    test('pagination works', function()
-    {
+test('pagination works', function()
+{
         $digiverse = Models\Collection::factory()
         ->digiverse()
         ->create();

@@ -49,7 +49,7 @@ class LoginDTO extends DTOAbstract implements DTOInterface
 
     protected function configureValidatorRules(): array
     {
-        $token_providers = join(",", Enums\NotificationTokenProvider::getValues());
+        $token_providers = join(",", Enums\NotificationTokenProvider::values());
         return [
             'username' => ['required', 'string', new ExistsInAny('users', ['username', 'email'])],
             'password' => ['required', 'string'],
