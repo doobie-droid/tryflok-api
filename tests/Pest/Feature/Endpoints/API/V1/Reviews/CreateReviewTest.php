@@ -72,52 +72,49 @@ test('review is not created with invalid inputs', function()
             $response->assertStatus(400);
 });
 
-test('create content review works', function()
+test('create content review works when only rating is supplied', function()
 {
-        $content = Models\Content::factory()->create();
+    $content = Models\Content::factory()->create();
 
-        /**
-    * when only rating is supplied
-    */
-        $request = [
-            'type' => 'content',
-            'id' => $content->id,
-            'rating' => 3,
-        ];
-        $response = $this->json('POST', '/api/v1/reviews', $request);
-        $response->assertStatus(200);
+    $request = [
+        'type' => 'content',
+        'id' => $content->id,
+        'rating' => 3,
+    ];
+    $response = $this->json('POST', '/api/v1/reviews', $request);
+    $response->assertStatus(200);
 
-        $this->assertDatabaseHas('reviews', [
-            'reviewable_type' => 'content',
-            'reviewable_id' => $content->id,
-            'rating' => $request['rating'],
-        ]);
-
-        /**
-    * when only comment is supplied
-    */
-        $request = [
-            'type' => 'content',
-            'id' => $content->id,
-            'comment' => 'it was good',
-        ];
-        $response = $this->json('POST', '/api/v1/reviews', $request);
-        $response->assertStatus(200);
-
-        $this->assertDatabaseHas('reviews', [
-            'reviewable_type' => 'content',
-            'reviewable_id' => $content->id,
-            'comment' => $request['comment'],
-        ]);
+    $this->assertDatabaseHas('reviews', [
+        'reviewable_type' => 'content',
+        'reviewable_id' => $content->id,
+        'rating' => $request['rating'],
+    ]);
 });
 
-test('create collection review works', function()
+ 
+test('create content review works when only comment is supplied', function()
+{
+    $content = Models\Content::factory()->create();
+
+    $request = [
+        'type' => 'content',
+        'id' => $content->id,
+        'comment' => 'it was good',
+    ];
+    $response = $this->json('POST', '/api/v1/reviews', $request);
+    $response->assertStatus(200);
+
+    $this->assertDatabaseHas('reviews', [
+        'reviewable_type' => 'content',
+        'reviewable_id' => $content->id,
+        'comment' => $request['comment'],
+    ]);
+});
+
+test('create collection review works when only rating is supplied', function()
 {
     $collection = Models\Collection::factory()->create();
 
-    /**
-* when only rating is supplied
-*/
     $request = [
         'type' => 'collection',
         'id' => $collection->id,
@@ -131,10 +128,12 @@ test('create collection review works', function()
         'reviewable_id' => $collection->id,
         'rating' => $request['rating'],
     ]);
+});
 
-     /**
-* when only comment is supplied
-*/
+test('create collection review works when only comment is supplied', function()
+{
+    $collection = Models\Collection::factory()->create();
+
      $request = [
         'type' => 'collection',
         'id' => $collection->id,
@@ -150,41 +149,40 @@ test('create collection review works', function()
      ]);
 });
 
-test('create review works', function()
+test('create review works when only rating is supplied', function()
 {
-        $review = Models\Review::factory()->create();
+    $review = Models\Review::factory()->create();
 
-        /**
-    * when only rating is supplied
-    */
-        $request = [
-            'type' => 'review',
-            'id' => $review->id,
-            'rating' => 3,
-        ];
-        $response = $this->json('POST', '/api/v1/reviews', $request);
-        $response->assertStatus(200);
+    $request = [
+        'type' => 'review',
+        'id' => $review->id,
+        'rating' => 3,
+    ];
+    $response = $this->json('POST', '/api/v1/reviews', $request);
+    $response->assertStatus(200);
 
-        $this->assertDatabaseHas('reviews', [
-            'reviewable_type' => 'review',
-            'reviewable_id' => $review->id,
-            'rating' => $request['rating'],
-        ]);
+    $this->assertDatabaseHas('reviews', [
+        'reviewable_type' => 'review',
+        'reviewable_id' => $review->id,
+        'rating' => $request['rating'],
+    ]);
+});
 
-        /**
-    * when only comment is supplied
-    */
-        $request = [
-            'type' => 'review',
-            'id' => $review->id,
-            'comment' => 'it was good',
-        ];
-        $response = $this->json('POST', '/api/v1/reviews', $request);
-        $response->assertStatus(200);
+test('create review works when only comment is supplied', function()
+{
+    $review = Models\Review::factory()->create();
 
-        $this->assertDatabaseHas('reviews', [
-            'reviewable_type' => 'review',
-            'reviewable_id' => $review->id,
-            'comment' => $request['comment'],
-        ]);
+    $request = [
+        'type' => 'review',
+        'id' => $review->id,
+        'comment' => 'it was good',
+    ];
+    $response = $this->json('POST', '/api/v1/reviews', $request);
+    $response->assertStatus(200);
+
+    $this->assertDatabaseHas('reviews', [
+        'reviewable_type' => 'review',
+        'reviewable_id' => $review->id,
+        'comment' => $request['comment'],
+    ]);
 });
