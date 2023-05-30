@@ -42,3 +42,14 @@ test('refresh token works', function(){
         $response = $this->json('PATCH', '/api/v1/account/token', [], $server);
         $response->assertStatus(200)->assertJsonStructure(MockData\User::STANDARD_USER_RESPONSE_STRUCTURE);
 });
+
+it('does not work if email is not verified', function() {
+    $user = Models\User::factory()->unverified()->create();
+    $request = [
+        'username' => $user->email,
+        'password' => 'password',
+    ];
+
+    $response = $this->json('POST', '/api/v1/auth/login', $request);
+    $response->assertStatus(400);
+});
