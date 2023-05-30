@@ -23,6 +23,10 @@ class LoginInteractor implements InteractorInterface {
 
         $user = Models\User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', Auth::user()->id)->first();
 
+        if ($user->email_verified == 0) {
+            return null;
+        }
+
         $wallet = $user->wallet()->first();
         if (is_null($wallet)) {
             $user->wallet()->create([]);

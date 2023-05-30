@@ -95,8 +95,10 @@ class AuthController extends Controller
 
             $user = LoginInteractor::execute($loginDTO);
 
-            Log::info('this the user');
-            Log::info($user);
+            if ($user == null) {
+                return $this->respondBadRequest('Your email has not been verified. Click the verification link in your email to continue');
+            }
+
             return $this->respondWithSuccess('Login successful', [
                 'user' => new UserResourceWithSensitive($user),
                 'token' => JWTAuth::fromUser(Auth::user()),
