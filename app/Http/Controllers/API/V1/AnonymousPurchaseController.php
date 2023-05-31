@@ -19,77 +19,87 @@ use Illuminate\Support\Facades\Validator;
 use App\Jobs\Payment\AnonymousPurchase as AnonymousPurchaseJob;
 use Illuminate\Support\Str;
 use App\Http\Resources\ContentResource;
+use App\DTOs\Payments\Requests\MakeAnonymousPurchaseDTO;
+use App\DTOs\Payments\Requests\LinkAnonymousPurchaseDTO;
+use App\Interactors\Payments\LinkAnonymousPurchaseInteractor;
 
 class AnonymousPurchaseController extends Controller
 {
+    /**
+     * @OA\Post(
+     *      path="payments/anonymous-purchases",
+     *      operationId="makeAnonymousPurchase",
+     *      tags={"Payments"},
+     *      summary="Make Anonymous Purchase",
+     *      description="Make Anonymous Purchase",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Anonymous attempted purchase was successful",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="payments",
+     *                           ref="#/components/schemas/Payment"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function makePurchase (Request $request)
     {
-        try {
-            $validator = Validator::make($request->input(), [
-                'email' => ['required', 'string', 'email', 'max:255'],
-                'name' => ['required', 'string'],
-                'items' => ['required'],
-                'items.*.id' => ['required', 'string' ],
-                'items.*.type' => ['required', 'string', 'in:collection,content'],
-                'items.*.price_amount' => ['required', 'numeric', 'min:0'],
-                'items.*.price_id' => ['required', 'string','exists:prices,id'],
-                'items.*.price_interval' => ['required', 'string', 'in:monthly,one-off'],
-                'items.*.price_interval_amount' => ['required','min:1', 'max:1', 'numeric', 'integer'],
-                'items.*.number_of_tickets' => ['sometimes', 'nullable', 'min:1', 'integer'],
-                'provider' => ['required', 'string', 'in:flutterwave,stripe'],
-                'provider_response' => ['required'],
-                'provider_response.transaction_id' => ['required_if:provider,flutterwave'],
-                'provider_response.id' => ['required_if:provider,stripe', 'string'],
-                'amount_in_cents' => ['required_if:provider,stripe', 'integer'],
-            ]);
+        $makePurchaseDTO = new MakeAnonymousPurchaseDTO($request->all());
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
+        $total_amount_in_dollars = 0;
+        foreach ($makePurchaseDTO->items as $item) {
+            $price = Price::where('id', $item['price_id'])->first();
+            if (is_null($price)) {
+                // price does not exist so this purchase is probably nefarious and we should not add this item to the total purchase
+                continue;
+                }
+
+            $number_of_tickets = 1;
+            if (isset($item['number_of_tickets'])) {
+                $number_of_tickets = $item['number_of_tickets'];
             }
 
-            $total_amount_in_dollars = 0;
-            foreach ($request->items as $item) {
-                $price = Price::where('id', $item['price_id'])->first();
-                if (is_null($price)) {
-                    // price does not exist so this purchase is probably nefarious and we should not add this item to the total purchase
-                    continue;
-                 }
- 
-                $number_of_tickets = 1;
-                if (isset($item['number_of_tickets'])) {
-                    $number_of_tickets = $item['number_of_tickets'];
-                }
-
-                /*
-                $item['price_amount'] holds the price for a single item
-                The reason why the system design made the amount to be passed was because we wanted to prevent a situation where the user buys item at a specific price and the creator has changed price. We wanted the price to be locked in.
-                We are changing this soon though. Only the price ID should be passed because that is what we really need. The reason we need the price ID is that an item can have multiple prices based on location so we want the price the user saw for their location hence the need for the ID.
-
-
-                // Thus, this line of code is erroneous
-                if ($item['price_amount'] != ($price->amount * $number_of_tickets )) {
-                    return $this->respondBadRequest('Amount does not match total item to be purchased');
-                }
-                */
-
-                //validate that the content or collection exists
-                $itemModel = null;
-                switch ($item['type']) {
-                    case 'content':
-                        $itemModel = Content::where('id', $item['id'])->first();
-                        break;
-                    case 'collection':
-                        $itemModel = Collection::where('id', $item['id'])->first();
-                        break;
-                }
-                if (is_null($itemModel)) {
-                    //item does not exist so should not be included in total sum and purchase may be nefarious
-                   continue;
-                }
-                $actual_price = $price->amount * $number_of_tickets;
-                //add total price
-                $total_amount_in_dollars = bcadd($total_amount_in_dollars, $actual_price, 2);
+            //validate that the content or collection exists
+            $itemModel = null;
+            switch ($item['type']) {
+                case 'content':
+                    $itemModel = Content::where('id', $item['id'])->first();
+                    break;
+                case 'collection':
+                    $itemModel = Collection::where('id', $item['id'])->first();
+                    break;
             }
+            if (is_null($itemModel)) {
+                //item does not exist so should not be included in total sum and purchase may be nefarious
+                continue;
+            }
+            $actual_price = $price->amount * $number_of_tickets;
+            //add total price
+            $total_amount_in_dollars = bcadd($total_amount_in_dollars, $actual_price, 2);
+        }
 
             Log::info("Anonymous attempted purchase began");
             $payment_verified = false;
@@ -100,10 +110,10 @@ class AnonymousPurchaseController extends Controller
             $provider_id = '';
             $naira_to_dollar = Configuration::where('name', 'naira_to_dollar')->where('type', 'exchange_rate')->first(); 
 
-            switch ($request->provider) {
+            switch ($makePurchaseDTO->provider) {
                 case 'flutterwave':
                     $flutterwave = new Flutterwave;
-                    $req = $flutterwave->verifyTransaction($request->provider_response['transaction_id']);
+                    $req = $flutterwave->verifyTransaction($makePurchaseDTO->provider_response['transaction_id']);
                     if (($req->status === 'success' && $req->data->status === 'successful')) {
                         $amount_in_dollars = bcdiv($req->data->amount, $naira_to_dollar->value, 2);
                         $actual_flk_from_amount_paid = bcdiv($amount_in_dollars, 1.03, 2) * 100;
@@ -114,9 +124,9 @@ class AnonymousPurchaseController extends Controller
                     break;
                 case 'stripe':
                     $stripe = new StripePayment;
-                    $amount_in_dollars = bcdiv($request->amount_in_cents, 100, 2);
+                    $amount_in_dollars = bcdiv($makePurchaseDTO->amount_in_cents, 100, 2);
                     $actual_flk_from_amount_paid = bcdiv($amount_in_dollars, 1.03, 2) * 100;
-                    $req = $stripe->chargeViaToken($request->amount_in_cents, $request->provider_response['id']);
+                    $req = $stripe->chargeViaToken($makePurchaseDTO->amount_in_cents, $makePurchaseDTO->provider_response['id']);
 
                     if (($req->status === 'succeeded' && $req->paid === true)) {
                         $fee = bcdiv(bcadd(bcmul(0.029, $req->amount, 2), 30, 2), 100, 2); //2.9% + 30c convert to dollar
@@ -142,52 +152,62 @@ class AnonymousPurchaseController extends Controller
             AnonymousPurchaseJob::dispatch([
                 'total_amount' => $amount_in_dollars,
                 'total_fees' => $fee,
-                'payer_email' => $request->email,
-                'payer_name' => $request->name,
-                'provider' => $request->provider,
+                'payer_email' => $makePurchaseDTO->email,
+                'payer_name' => $makePurchaseDTO->name,
+                'provider' => $makePurchaseDTO->provider,
                 'provider_id' => $provider_id,
-                'items' => $request->items,
+                'items' => $makePurchaseDTO->items,
             ]);
 
             Log::info("Anonymous attempted purchase was successful");
             return $this->respondWithSuccess('Payment received successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
     }
+
+    /**
+     * @OA\Post(
+     *      path="contents/anonymous-purchase-link",
+     *      operationId="linkAnonymousPurchases",
+     *      tags={"Payments"},
+     *      summary="Link Anonymous Purchases",
+     *      description="Link Anonymous Purchases",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Anonymous Purchase has been successfully linked",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="payments",
+     *                           ref="#/components/schemas/Payment"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function linkAnonymousPurchase(Request $request)
     {
-        try {
-            $validator = Validator::make($request->input(), [
-                'access_tokens' => ['required'],
-                'access_tokens.*.access_token' => ['required', 'string', 'exists:anonymous_purchases,access_token'],
-            ]);
-
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-
-            foreach ($request->access_tokens as $access_token) {
-                $anonymous_purchase = AnonymousPurchase::where('access_token', $access_token)->whereNull('link_user_id')->first();
-
-                if (! is_null($anonymous_purchase)) {
-                    Userable::create([
-                        'user_id' => $request->user()->id,
-                        'status' => 'available',
-                        'userable_type' => $anonymous_purchase->anonymous_purchaseable_type,
-                        'userable_id' => $anonymous_purchase->anonymous_purchaseable_id,
-                    ]);
-
-                    $anonymous_purchase->link_user_id = $request->user()->id;
-                    $anonymous_purchase->save();
-                }
-            }            
-            return $this->respondWithSuccess('Anonymous Purchase has been successfully linked');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }   
+        $linkAnonymousPurchaseDTO = new LinkAnonymousPurchaseDTO($request->all());
+        LinkAnonymousPurchaseInteractor::execute($linkAnonymousPurchaseDTO);
+        
+        return $this->respondWithSuccess('Anonymous Purchase has been successfully linked');   
     }
 }
