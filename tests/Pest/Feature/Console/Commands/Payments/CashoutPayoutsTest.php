@@ -204,7 +204,9 @@ test('cashouts payouts fails if user has cashed out more than allowed cashout of
                     'is_approved' => 1,
                 ],
         ]);
+        Mail::fake();
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
+        Mail::assertNotSent(SendNoKycVerificationMail::class);
         $payout = Models\Payout::where('id', $payout_to_be_cashed_out->id)->first();
         $this->assertEquals($payout->claimed, 0);
 });
