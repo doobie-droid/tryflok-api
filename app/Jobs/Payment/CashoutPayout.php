@@ -14,12 +14,18 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Traits\SendNoKycVerificationMail;
+use App\Constants\Constants;
 
 class CashoutPayout implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use SendNoKycVerificationMail;
     private $payout;
     private $payment_account;
+    private $kyc_verified;
+
 
     /**
      * Create a new job instance.
@@ -40,7 +46,12 @@ class CashoutPayout implements ShouldQueue
     {
         DB::beginTransaction();
         try {
+            $user = $this->payout->user;
+            $total_cashout = $user->payouts()->where('claimed', 1)->sum('amount');
+            $max_cashout = Constants::MAX_CASHOUT_AMOUNT;
+
             $this->payout->increasePayoutCashoutAttempts();
+            $this->kyc_verified = $this->payout->user->kyc_verified;
             $this->payment_account = $this->payout->user->paymentAccounts()->first();
             if (is_null($this->payment_account)) {
                 Log::error('' . $this->payout->user->id . ' has no payment account and so payment failed');
@@ -50,6 +61,17 @@ class CashoutPayout implements ShouldQueue
                 DB::commit();
                 return;
             }
+            if ($this->kyc_verified == 0 && $total_cashout >= $max_cashout) {
+                Log::error('' . $this->payout->user->id . ' has not verified kyc account and so payment failed');
+                    if ($this->payout->kyc_email_sent == 0) {
+                        $this->SendNoKycVerificationMail($this->payout->user);
+                        $this->payout->kyc_email_sent = 1;
+                        $this->payout->save();
+                    }
+                DB::commit();
+                return;
+            }
+
             $this->payout->setHandler($this->payment_account->provider);
             $amount = $this->payout->amount;
             $paymentProvider = $this->createPaymentProviderInstance($this->payment_account->provider);
@@ -83,7 +105,7 @@ class CashoutPayout implements ShouldQueue
             Log::info(' cashout transaction ended');
             DB::commit();
         } catch (\Exception $exception) {
-            Log::error('Job Error located',$exception);
+            Log::error('Job Error located'.$exception);
             DB::rollBack();
             throw $exception;
         }

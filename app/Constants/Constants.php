@@ -40,4 +40,7 @@ class Constants
 
     // challenge
     public const CHALLENGE_VOTE_WINDOW_IN_MINUTES = 10;
+
+    //cashouts
+    public const MAX_CASHOUT_AMOUNT = 500;
 }

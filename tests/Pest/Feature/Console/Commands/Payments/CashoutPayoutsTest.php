@@ -1,6 +1,7 @@
 <?php 
 
 use App\Mail\User\NoPaymentAccountMail;
+use App\Traits\SendNoKycVerificationMail;
 use App\Models;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Mail;
@@ -10,34 +11,34 @@ uses(WithFaker::class);
 test('unwanted payouts do not get processed', function()
 {
     $completed_payout = Models\Payout::factory()
-                                ->state([
-                                    'claimed' => 1,
-                                ])
-                                ->create();
+                            ->state([
+                                'claimed' => 1,
+                            ])
+                            ->create();
 
-        $admin_cancelled_payout = Models\Payout::factory()
-                                ->state([
-                                    'cancelled_by_admin' => 1,
-                                ])
-                                ->create();
+    $admin_cancelled_payout = Models\Payout::factory()
+                            ->state([
+                                'cancelled_by_admin' => 1,
+                            ])
+                            ->create();
 
-        $newly_attempted_payout = Models\Payout::factory()
-                                ->state([
-                                    'last_payment_request' => now(),
-                                ])
-                                ->create();
-        
-        $payout_date_still_in_future = Models\Payout::factory()
-                                        ->state([
-                                            'payout_date' => now()->addMonth(),
-                                        ])
-                                        ->create();
-        $this->artisan('flok:cashout-payouts')->assertSuccessful();
+    $newly_attempted_payout = Models\Payout::factory()
+                            ->state([
+                                'last_payment_request' => now(),
+                            ])
+                            ->create();
+    
+    $payout_date_still_in_future = Models\Payout::factory()
+                                    ->state([
+                                        'payout_date' => now()->addMonth(),
+                                    ])
+                                    ->create();
+    $this->artisan('flok:cashout-payouts')->assertSuccessful();
 
-        $this->assertEquals(0, $completed_payout->refresh()->cashout_attempts);
-        $this->assertEquals(0, $admin_cancelled_payout->refresh()->cashout_attempts);
-        $this->assertEquals(0, $newly_attempted_payout->refresh()->cashout_attempts);
-        $this->assertEquals(0, $payout_date_still_in_future->refresh()->cashout_attempts);
+    $this->assertEquals(0, $completed_payout->refresh()->cashout_attempts);
+    $this->assertEquals(0, $admin_cancelled_payout->refresh()->cashout_attempts);
+    $this->assertEquals(0, $newly_attempted_payout->refresh()->cashout_attempts);
+    $this->assertEquals(0, $payout_date_still_in_future->refresh()->cashout_attempts);
 });
 
 test('no payment account notification works correctly', function()
@@ -77,9 +78,11 @@ test('no payment account notification works correctly', function()
 
 });
 
-test('cashouts payouts works for flutterwave', function()
+test('cashouts payouts works for flutterwave if user has verified kyc', function()
 {
-        $user = Models\User::factory()->create();
+        $user = Models\User::factory()->create([
+            'kyc_verified' => 1,
+        ]);
         $payment_account = Models\PaymentAccount::factory()
         ->create([
             'user_id' => $user->id,
@@ -87,6 +90,12 @@ test('cashouts payouts works for flutterwave', function()
         $payout = Models\Payout::factory()
         ->for($user)
         ->create();
+
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'amount' => 490,
+        ]);
         
         stub_request("https://api.flutterwave.com/v3/transfers", [
             'status' => 'success',
@@ -113,9 +122,11 @@ test('cashouts payouts works for flutterwave', function()
         $this->assertEquals($payout->claimed, 1);
 });
 
-test('cashouts payouts works for stripe', function()
+test('cashouts payouts works for stripe if user has verified kyc', function()
 {
-        $user = Models\User::factory()->create();
+        $user = Models\User::factory()->create([
+            'kyc_verified' => 1,
+        ]);
         $payment_account = Models\PaymentAccount::factory()
         ->create([
             'user_id' => $user->id,
@@ -146,4 +157,56 @@ test('cashouts payouts works for stripe', function()
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
         $payout = Models\Payout::where('id', $payout->id)->first();
         $this->assertEquals($payout->claimed, 1);
+});
+
+test('cashouts payouts fails if user has cashed out more than allowed cashout of 500 and has not verified kyc', function()
+{
+        $user = Models\User::factory()->create();
+        $payment_account = Models\PaymentAccount::factory()
+        ->create([
+            'user_id' => $user->id,
+        ]);
+        $payout_to_be_cashed_out = Models\Payout::factory()
+        ->for($user)
+        ->create();
+
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'claimed' => 1,
+            'amount' => 490,
+        ]);
+
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'claimed' => 1,
+            'amount' => 200,
+        ]);
+        
+        stub_request("https://api.flutterwave.com/v3/transfers", [
+            'status' => 'success',
+            'data' =>
+                [
+                    'id' => 396930,
+                    'account_number' => '02172451124',
+                    'bank_name' => 'N/A',
+                    'bank_code' => '058',
+                    'fullname' => 'N/A',
+                    'created_at' => '2023-03-15T15:08:17.000Z',
+                    'currency' => 'NGN',
+                    'amount' => 2073,
+                    'fee' => 10.75,
+                    'status' => 'SUCCESS',
+                    'reference' => '6411df3c80b2620230315-160740',
+                    'meta' => NULL,
+                    'requires_approval' => 0,
+                    'is_approved' => 1,
+                ],
+        ]);
+        Mail::fake();
+        $this->artisan('flok:cashout-payouts')->assertSuccessful();
+        Mail::assertNotSent(SendNoKycVerificationMail::class);
+        $payout = Models\Payout::where('id', $payout_to_be_cashed_out->id)->first();
+        $this->assertEquals($payout->claimed, 0);
 });
