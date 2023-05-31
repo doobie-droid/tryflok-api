@@ -66,7 +66,7 @@ class CashoutPayout extends Command
             DB::commit();
             Log::info("CashoutPayouts command ended");
         } catch (\Exception $exception) {
-            Log::error('Payments could not be effected: ',$exception);
+            Log::error('Payments could not be effected: '.$exception);
             DB::rollBack();
             throw $exception;
         }

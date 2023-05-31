@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class GeneratePayout extends Command
 {
@@ -43,6 +44,7 @@ class GeneratePayout extends Command
     {
         DB::beginTransaction();
         try {
+            Log::info("generate payout command has begun");
             User::whereHas('revenues', function (Builder $query) {
                 $query->where('added_to_payout', 0);
             })->chunk(100000, function ($users) {
@@ -53,6 +55,7 @@ class GeneratePayout extends Command
                 }
             });
             DB::commit();
+            Log::info("generate payout command has ended");
         } catch (\Exception $exception) {
             DB::rollBack();
             throw $exception;
