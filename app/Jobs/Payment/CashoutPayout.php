@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use App\Traits\SendNoKycVerificationMail;
+use App\Constants\Constants;
 
 class CashoutPayout implements ShouldQueue
 {
@@ -45,6 +46,10 @@ class CashoutPayout implements ShouldQueue
     {
         DB::beginTransaction();
         try {
+            $user = $this->payout->user;
+            $total_cashout = $user->payouts()->where('claimed', 1)->sum('amount');
+            $max_cashout = Constants::MAX_CASHOUT_AMOUNT;
+
             $this->payout->increasePayoutCashoutAttempts();
             $this->kyc_verified = $this->payout->user->kyc_verified;
             $this->payment_account = $this->payout->user->paymentAccounts()->first();
@@ -56,8 +61,7 @@ class CashoutPayout implements ShouldQueue
                 DB::commit();
                 return;
             }
-
-            if ($this->kyc_verified == 0) {
+            if ($this->kyc_verified == 0 && $total_cashout >= $max_cashout) {
                 Log::error('' . $this->payout->user->id . ' has not verified kyc account and so payment failed');
                     if ($this->payout->kyc_email_sent == 0) {
                         $this->SendNoKycVerificationMail($this->payout->user);

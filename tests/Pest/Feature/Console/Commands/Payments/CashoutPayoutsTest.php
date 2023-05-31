@@ -90,6 +90,12 @@ test('cashouts payouts works for flutterwave if user has verified kyc', function
         $payout = Models\Payout::factory()
         ->for($user)
         ->create();
+
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'amount' => 490,
+        ]);
         
         stub_request("https://api.flutterwave.com/v3/transfers", [
             'status' => 'success',
@@ -114,45 +120,6 @@ test('cashouts payouts works for flutterwave if user has verified kyc', function
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
         $payout = Models\Payout::where('id', $payout->id)->first();
         $this->assertEquals($payout->claimed, 1);
-});
-
-test('cashouts payouts does not work for flutterwave if user has not verified kyc', function()
-{
-        $user = Models\User::factory()->create();
-        $payment_account = Models\PaymentAccount::factory()
-        ->create([
-            'user_id' => $user->id,
-        ]);
-        $payout = Models\Payout::factory()
-        ->for($user)
-        ->create();
-        
-        stub_request("https://api.flutterwave.com/v3/transfers", [
-            'status' => 'success',
-            'data' =>
-                [
-                    'id' => 396930,
-                    'account_number' => '02172451124',
-                    'bank_name' => 'N/A',
-                    'bank_code' => '058',
-                    'fullname' => 'N/A',
-                    'created_at' => '2023-03-15T15:08:17.000Z',
-                    'currency' => 'NGN',
-                    'amount' => 2073,
-                    'fee' => 10.75,
-                    'status' => 'SUCCESS',
-                    'reference' => '6411df3c80b2620230315-160740',
-                    'meta' => NULL,
-                    'requires_approval' => 0,
-                    'is_approved' => 1,
-                ],
-        ]);
-
-        Mail::fake();
-        $this->artisan('flok:cashout-payouts')->assertSuccessful();
-        Mail::assertNotSent(SendNoKycVerificationMail::class);
-        $payout = Models\Payout::where('id', $payout->id)->first();
-        $this->assertEquals($payout->claimed, 0);
 });
 
 test('cashouts payouts works for stripe if user has verified kyc', function()
@@ -192,40 +159,52 @@ test('cashouts payouts works for stripe if user has verified kyc', function()
         $this->assertEquals($payout->claimed, 1);
 });
 
-test('cashouts payouts does not work for stripe if user has not verified kyc', function()
+test('cashouts payouts fails if user has cashed out more than allowed cashout of 500 and has not verified kyc', function()
 {
         $user = Models\User::factory()->create();
         $payment_account = Models\PaymentAccount::factory()
         ->create([
             'user_id' => $user->id,
-            'provider' => 'stripe',
         ]);
-        $payout = Models\Payout::factory()
+        $payout_to_be_cashed_out = Models\Payout::factory()
         ->for($user)
         ->create();
-        
-        stub_request("https://api.stripe.com/v1/transfers", [
-            'destination' => '02172451124',
-            'status' => 'success',
-            'id' => 396930,
-            'account_number' => '02172451124',
-            'bank_name' => 'N/A',
-            'bank_code' => '058',
-            'fullname' => 'N/A',
-            'created_at' => '2023-03-15T15:08:17.000Z',
-            'currency' => 'USD',
-            'amount' => 2073,
-            'fee' => 10.75,
-            'status' => 'SUCCESS',
-            'reference' => '6411df3c80b2620230315-160740',
-            'meta' => NULL,
-            'requires_approval' => 0,
-            'is_approved' => 1,
+
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'claimed' => 1,
+            'amount' => 490,
         ]);
 
-        Mail::fake();
+        $payout = Models\Payout::factory()
+        ->for($user)
+        ->create([
+            'claimed' => 1,
+            'amount' => 200,
+        ]);
+        
+        stub_request("https://api.flutterwave.com/v3/transfers", [
+            'status' => 'success',
+            'data' =>
+                [
+                    'id' => 396930,
+                    'account_number' => '02172451124',
+                    'bank_name' => 'N/A',
+                    'bank_code' => '058',
+                    'fullname' => 'N/A',
+                    'created_at' => '2023-03-15T15:08:17.000Z',
+                    'currency' => 'NGN',
+                    'amount' => 2073,
+                    'fee' => 10.75,
+                    'status' => 'SUCCESS',
+                    'reference' => '6411df3c80b2620230315-160740',
+                    'meta' => NULL,
+                    'requires_approval' => 0,
+                    'is_approved' => 1,
+                ],
+        ]);
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
-        Mail::assertNotSent(SendNoKycVerificationMail::class);
-        $payout = Models\Payout::where('id', $payout->id)->first();
+        $payout = Models\Payout::where('id', $payout_to_be_cashed_out->id)->first();
         $this->assertEquals($payout->claimed, 0);
 });
