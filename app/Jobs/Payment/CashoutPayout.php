@@ -62,7 +62,9 @@ class CashoutPayout implements ShouldQueue
             if ($this->kyc_verified == 0) {
                 Log::error('' . $this->payout->user->id . ' has not verified kyc account and so payment failed');
                     if ($this->payout->kyc_email_sent == 0) {
-                        $this->SendNoKycVerificationMail($this->payout->user);
+                        $message = "An attempt was made to cashout your payouts but it failed because you have not verified your kyc. Cashout will continue as soon as you verify your kyc";
+                        $subject = "Failed Cashout Payout";
+                        $this->SendNoKycVerificationMail($this->payout->user, $message, $subject);
                         $this->payout->kyc_email_sent = 1;
                         $this->payout->save();
                     }

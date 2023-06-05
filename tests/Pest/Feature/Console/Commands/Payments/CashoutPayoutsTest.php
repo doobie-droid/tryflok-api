@@ -1,7 +1,6 @@
 <?php 
 
 use App\Mail\User\NoPaymentAccountMail;
-use App\Traits\SendNoKycVerificationMail;
 use App\Models;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Mail;
@@ -204,9 +203,7 @@ test('cashouts payouts fails if user has not verified kyc', function()
                     'is_approved' => 1,
                 ],
         ]);
-        Mail::fake();
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
-        Mail::assertNotSent(SendNoKycVerificationMail::class);
         $payout = Models\Payout::where('id', $payout_to_be_cashed_out->id)->first();
         $this->assertEquals($payout->claimed, 0);
 });
