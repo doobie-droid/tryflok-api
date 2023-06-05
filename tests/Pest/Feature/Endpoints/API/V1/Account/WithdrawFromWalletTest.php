@@ -5,7 +5,9 @@ use App\Models;
 
 beforeEach(function()
 {
-        $this->user = Models\User::factory()->create();
+        $this->user = Models\User::factory()->create([
+            'kyc_verified' => 1,
+        ]);
         $this->be($this->user);
 
         Models\PaymentAccount::factory()->create([
@@ -55,7 +57,9 @@ it('fails when amount is less than minimum', function()
 
 it('fails when payment account does not exist', function(){
         
-        $user = Models\User::factory()->create();
+        $user = Models\User::factory()->create([
+            'kyc_verified' => 1,
+        ]);
         Models\Wallet::factory()
         ->for($user, 'walletable')
         ->create();
@@ -314,6 +318,50 @@ test('user with at least a content under an unpublished digiverse cannot withdra
         
         $response = $this->json('PATCH', "/api/v1/account/withdraw-from-wallet", $request);
         $response->assertStatus(400);
+});
+
+test('user who has not verified his kyc cannot withdraw', function()
+{
+    $user = Models\User::factory()->create();
+    $this->be($user);
+
+    Models\PaymentAccount::factory()->create([
+        'user_id' => $user->id,
+    ]);
+
+    $wallet = Models\Wallet::factory()->create([
+        'walletable_type' =>  'user',
+        'walletable_id' => $user->id,
+    ]);
+
+
+    $digiverse = Models\Collection::factory()->digiverse()->create([
+        'user_id' => $user->id,
+    ]);
+    $collection = Models\Collection::factory()
+    ->collection()
+    ->create([
+        'user_id' => $user->id,
+    ]);
+    $digiverse->childCollections()->attach($collection->id, [
+        'id' => Str::uuid(),
+    ]);
+    $content = Models\Content::factory()
+    ->setCollection($collection)
+    ->setTags([Models\Tag::factory()->create()])
+    ->create([
+        'user_id' => $user->id,
+    ]);  
+    
+    $request = [
+        'amount_in_flk' => 100,
+    ];        
+    
+    $response = $this->json('PATCH', "/api/v1/account/withdraw-from-wallet", $request);
+    $response->assertStatus(400)->assertJson([
+        'status' => false,
+        'message' => 'You need to verify your kyc before you can withdraw',
+    ]);
 });
 
 test('user with at least a content in a collection in an unpublished digiverse cannot withdraw', function()

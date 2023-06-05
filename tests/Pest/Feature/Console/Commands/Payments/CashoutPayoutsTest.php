@@ -159,7 +159,7 @@ test('cashouts payouts works for stripe if user has verified kyc', function()
         $this->assertEquals($payout->claimed, 1);
 });
 
-test('cashouts payouts fails if user has cashed out more than allowed cashout of 500 and has not verified kyc', function()
+test('cashouts payouts fails if user has not verified kyc', function()
 {
         $user = Models\User::factory()->create();
         $payment_account = Models\PaymentAccount::factory()

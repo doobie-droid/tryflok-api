@@ -191,8 +191,13 @@ class WalletController extends Controller
             });                
             })
             ->first();
+            
             if ( is_null($user)) {
                 return $this->respondBadRequest('You need to have a published content before you can withdraw from your wallet');
+            }
+
+            if($user->kyc_verified == 0) {
+                return $this->respondBadRequest('You need to verify your kyc before you can withdraw');
             }
 
             $payment_account = $request->user()->paymentAccounts()->first();
