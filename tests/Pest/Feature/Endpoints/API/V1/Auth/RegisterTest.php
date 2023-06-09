@@ -55,6 +55,10 @@ test('unsupported emails are not registered', function(){
     $this->request['email'] = 'charlesagate@redman.top';
     $response = $this->json('POST', '/api/v1/auth/register', $this->request);
     $response->assertStatus(400);
+
+    $this->request['email'] = 'charlesagate@outlook.com';
+    $response = $this->json('POST', '/api/v1/auth/register', $this->request);
+    $response->assertStatus(400);
 });
 
 test('valid usernames are registered', function(){
