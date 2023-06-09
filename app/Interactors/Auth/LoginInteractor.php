@@ -16,11 +16,6 @@ class LoginInteractor implements InteractorInterface {
             throw new InvalidArgumentException(sprintf('The DTO must be an instance of [%s] but [%s] passed', LoginDTO::class, get_class($dto)));
         }
 
-        // To Do: use single view relations instead of base relations
-        //I commented this out because in the initial login, the user needs a lot more than what this provides 
-        //It's up to you to refactor this to use single view relations
-        // $user = Models\User::where('id', Auth::user()->id)->eagerLoadBaseRelations()->first();
-
         $user = Models\User::with('roles', 'profile_picture', 'wallet', 'paymentAccounts', 'referrer')->withCount('digiversesCreated')->where('id', Auth::user()->id)->first();
 
         if ($user->email_verified == 0) {

@@ -26,7 +26,7 @@ class EmailCheck implements Rule
      */
     public function passes($attribute, $value)
     {
-        if (Str::endsWith($value, '@kxdxs.com') || Str::endsWith($value, '@redman.top')) {
+        if (Str::endsWith($value, '@kxdxs.com') || Str::endsWith($value, '@redman.top' ) || Str::endsWith($value, '@outlook.com' )) {
             return false;
         } 
         return true;
