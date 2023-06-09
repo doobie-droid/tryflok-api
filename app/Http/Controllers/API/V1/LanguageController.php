@@ -10,17 +10,52 @@ use Illuminate\Support\Facades\Log;
 
 class LanguageController extends Controller
 {
+     /**
+     * @OA\Get(
+     *      path="languages",
+     *      operationId="listLanguages",
+     *      tags={"languages"},
+     *      summary="list languages",
+     *      description="list languages",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Languages retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="languages",
+     *                           ref="#/components/schemas/Language"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function list(Request $request)
     {
-        try {
-            return $this->respondWithSuccess('Languages retrieved successfully', [
-                'languages' => Cache::rememberForever('request:languages', function () {
-                    return Models\Language::orderBy('name')->get();
-                }),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
+        return $this->respondWithSuccess('Languages retrieved successfully', [
+            'languages' => Cache::rememberForever('request:languages', function () {
+                return Models\Language::orderBy('name')->get();
+            }),
+        ]);
     }
 }

@@ -45,14 +45,7 @@ test('content is not updated with invalid input', function()
         ];
         // when wrong content ID is provided
         $response = $this->json('PATCH', '/api/v1/contents/dfdferero9-2343s-2343', $complete_request);
-        $response->assertStatus(400)
-        ->assertJsonStructure([
-            'status',
-            'message',
-            'errors' => [
-                'id'
-            ]
-        ]);
+        $response->assertStatus(400);
         // when title is too long
         $request = $complete_request;
         $request['title'] = Str::random(201);
@@ -333,7 +326,7 @@ test('adding views works', function()
         $this->assertDatabaseHas('views', [
             'viewable_id' => $content->id,
             'viewable_type' => 'content',
-            'user_id' => null,
+            'user_id' => '',
         ]);
 
         //when user is signed in

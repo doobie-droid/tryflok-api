@@ -27,3 +27,15 @@ if (! function_exists('join_path')) {
         return $prepend . preg_replace('#/+#', '/', join('/', $paths));
     }
 }
+
+if (! function_exists('remove_null')) {
+    function remove_null($data): array {
+        $new_data = [];
+        foreach ($data as $key => $value) {
+            if ($value !== null) {
+                $new_data[$key] = $value;
+            }
+        }
+        return $new_data;
+    }
+}

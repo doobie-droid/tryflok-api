@@ -12,84 +12,177 @@ use Illuminate\Support\Facades\Validator;
 use App\Constants\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use App\DTOs\Tags\Requests\CreateTagDTO;
+use App\Interactors\Tags\CreateTagInteractor;
 
 class TagController extends Controller
 {
+    /**
+     * @OA\Get(
+     *      path="tags",
+     *      operationId="listTags",
+     *      tags={"tags"},
+     *      summary="list tags",
+     *      description="list tags",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Tags retrieved successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="tags",
+     *                           ref="#/components/schemas/Tags"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
     public function list(Request $request)
     {
-        try {
-            $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
-            $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
-            if ($limit > Constants::MAX_ITEMS_LIMIT) {
-                $limit = Constants::MAX_ITEMS_LIMIT;
-            }
-            $search = urldecode($request->query('search', ''));
-
-            $tags = Models\Tag::where('name', 'LIKE', "%{$search}%")->where('tag_priority', 1)->orderBy('name')->paginate($limit, ['*'], 'page', $page);
-
-            return $this->respondWithSuccess('Tags retrieved successfully', [
-                'tags' => TagResource::collection($tags),
-                'current_page' => (int) $tags->currentPage(),
-                'items_per_page' => (int) $tags->perPage(),
-                'total' => (int) $tags->total(),
-            ]);
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
+        $page = ctype_digit(strval($request->query('page', 1))) ? $request->query('page', 1) : 1;
+        $limit = ctype_digit(strval($request->query('limit', 10))) ? $request->query('limit', 10) : 1;
+        if ($limit > Constants::MAX_ITEMS_LIMIT) {
+            $limit = Constants::MAX_ITEMS_LIMIT;
         }
+        $search = urldecode($request->query('search', ''));
+
+        $tags = Models\Tag::where('name', 'LIKE', "%{$search}%")->where('tag_priority', 1)->orderBy('name')->paginate($limit, ['*'], 'page', $page);
+
+        return $this->respondWithSuccess('Tags retrieved successfully', [
+            'tags' => TagResource::collection($tags),
+            'current_page' => (int) $tags->currentPage(),
+            'items_per_page' => (int) $tags->perPage(),
+            'total' => (int) $tags->total(),
+        ]);
     }
+
+     /**
+     * @OA\Post(
+     *      path="tags",
+     *      operationId="createTags",
+     *      tags={"tags"},
+     *      summary="create tags",
+     *      description="create tags",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Tags created successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="tags",
+     *                           ref="#/components/schemas/Tags"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
 
     public function create(Request $request)
     {
-        try {
-            $validator = Validator::make($request->all(), [
-                'tags' => ['required'],
-                'tags.*.name' => ['required', 'string'],
-            ]);
+        $createTagDTO = new CreateTagDTO($request->all());
 
-            if ($validator->fails()) {
-                return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-            }
-            if (! $request->user()->hasRole(Roles::ADMIN) && ! $request->user()->hasRole(Roles::SUPER_ADMIN)) {
-                return $this->respondBadRequest('You do not have permission to add tags');   
-            }
-
-            foreach ($request->tags as $tag) {
-                $dbTag = Models\Tag::where('name', $tag)->first();
-                if ( is_null($dbTag)) {
-                    $tag = Models\Tag::create([
-                        'name' => strToLower($tag['name']),
-                        'tag_priority' => 1,
-                    ]);
-                    $request->user()->tags()->attach($tag->id, [
-                        'id' => Str::uuid(),
-                    ]);
-            }
-            }
-            return $this->respondWithSuccess('Tags created successfully');
-        } catch (\Exception $exception) {
-            Log::error($exception);
-            return $this->respondInternalError('Oops, an error occurred. Please try again later.');
-        }
-    }
-
-    public function delete(Request $request, $id)
-    {
-        $validator = Validator::make(array_merge($request->all(), ['id' => $id]), [
-            'id' => ['required', 'string', 'exists:tags,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->respondBadRequest('Invalid or missing input fields', $validator->errors()->toArray());
-        }
         if (! $request->user()->hasRole(Roles::ADMIN) && ! $request->user()->hasRole(Roles::SUPER_ADMIN)) {
             return $this->respondBadRequest('You do not have permission to add tags');   
         }
+
+        CreateTagInteractor::execute($createTagDTO);
+            
+        return $this->respondWithSuccess('Tags created successfully');
+    }
+
+    /**
+     * @OA\Delete(
+     *      path="tags",
+     *      operationId="deleteTags",
+     *      tags={"tags"},
+     *      summary="delete tags",
+     *      description="delete tags",
+     *      @OA\Response(
+     *          response=200,
+     *          description="Tags deleted successfully",
+     *          content={
+     *              @OA\MediaType(
+     *                  mediaType="application/json",
+     *                  @OA\Schema(
+     *                      @OA\Property(
+     *                         property="status",
+     *                         type="string",
+     *                         description="The response status - error or success"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="message",
+     *                         type="string",
+     *                         description="The response message"
+     *                     ),
+     *                     @OA\Property(
+     *                         property="data",
+     *                         type="object",
+     *                         description="The response data",
+     *                         @OA\Property(
+     *                           property="tags",
+     *                           ref="#/components/schemas/Tags"
+     *                         ),
+     *                     ),
+     *                  )
+     *              )
+     *          }
+     *       )
+     *     )
+     */
+
+    public function delete(Request $request, $id)
+    {
         $tag = Models\Tag::where('id', $id)->first();
-        if ( ! is_null($tag))
+        if (is_null($tag))
         {
-            $tag->delete();
+            return $this->respondBadRequest('Tag not found');
         }
+
+        if (! $request->user()->hasRole(Roles::ADMIN) && ! $request->user()->hasRole(Roles::SUPER_ADMIN)) {
+            return $this->respondBadRequest('You do not have permission to add tags');   
+        }
+     
+        $tag->delete();
+
         return $this->respondWithSuccess('Tags Deleted successfully', [
             'tag' => $tag,
         ]);
