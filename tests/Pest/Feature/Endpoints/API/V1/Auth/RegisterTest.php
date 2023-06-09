@@ -46,6 +46,17 @@ test('invalid usernames are not registered', function(){
         $response->assertStatus(400);
 });
 
+test('unsupported emails are not registered', function(){
+    //these emails are not not supported because of suspicious activities noticed
+    $this->request['email'] = 'charlesagate@kxdxs.com';
+    $response = $this->json('POST', '/api/v1/auth/register', $this->request);
+    $response->assertStatus(400);
+
+    $this->request['email'] = 'charlesagate@redman.top';
+    $response = $this->json('POST', '/api/v1/auth/register', $this->request);
+    $response->assertStatus(400);
+});
+
 test('valid usernames are registered', function(){
         $this->request['username'] = 'the_user9';
         $this->request['email'] = $this->faker->unique()->safeEmail;

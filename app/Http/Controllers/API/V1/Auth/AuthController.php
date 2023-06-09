@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use App\Jobs\Users\SendEmailToReferrer as SendEmailToReferrerJob;
 use Illuminate\Support\Facades\Cookie;
+use App\Rules\EmailCheck;
 
 class AuthController extends Controller
 {
@@ -30,7 +31,7 @@ class AuthController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => ['required', 'string', 'max:255'],
                 'username' => ['required', 'max:20', 'unique:users,username', 'regex:/^[A-Za-z0-9_]*$/'],
-                'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+                'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', new EmailCheck()],
                 'password' => ['required', 'string', 'confirmed'],
                 'referral_id' => ['sometimes', 'nullable','string'],
                 'firebase_token' => ['sometimes', 'nullable','string'],
@@ -91,7 +92,7 @@ class AuthController extends Controller
         try {
             $validator = Validator::make($request->all(), [
                 'name' => ['required_if:provider,google', 'string', 'max:255'],
-                'email' => ['required_if:provider,google', 'string', 'email', 'max:255'],
+                'email' => ['required_if:provider,google', 'string', 'email', 'max:255', new EmailCheck()],
                 'provider' => ['required', 'string', 'in:google,apple,google-web'],
                 'referral_id' => ['sometimes', 'nullable','string'],
                 'id_token' => ['required_if:provider,google,apple', 'string'],
