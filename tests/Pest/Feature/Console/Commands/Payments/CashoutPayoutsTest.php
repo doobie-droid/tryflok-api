@@ -1,7 +1,6 @@
 <?php 
 
 use App\Mail\User\NoPaymentAccountMail;
-use App\Traits\SendNoKycVerificationMail;
 use App\Models;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Mail;
@@ -159,7 +158,7 @@ test('cashouts payouts works for stripe if user has verified kyc', function()
         $this->assertEquals($payout->claimed, 1);
 });
 
-test('cashouts payouts fails if user has cashed out more than allowed cashout of 500 and has not verified kyc', function()
+test('cashouts payouts fails if user has not verified kyc', function()
 {
         $user = Models\User::factory()->create();
         $payment_account = Models\PaymentAccount::factory()
@@ -204,9 +203,7 @@ test('cashouts payouts fails if user has cashed out more than allowed cashout of
                     'is_approved' => 1,
                 ],
         ]);
-        Mail::fake();
         $this->artisan('flok:cashout-payouts')->assertSuccessful();
-        Mail::assertNotSent(SendNoKycVerificationMail::class);
         $payout = Models\Payout::where('id', $payout_to_be_cashed_out->id)->first();
         $this->assertEquals($payout->claimed, 0);
 });

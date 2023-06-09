@@ -5,6 +5,7 @@ namespace App\DTOs\Auth\Requests;
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
 use Illuminate\Support\Facades\Log;
+use App\Rules\EmailCheck;
 
 /**
  * @OA\Schema(
@@ -85,7 +86,7 @@ class SocialSignInDTO extends DTOAbstract implements DTOInterface
     {
         return [
             'name' => ['required_if:provider,google', 'string', 'max:255'],
-            'email' => ['required_if:provider,google', 'string', 'email', 'max:255'],
+            'email' => ['required_if:provider,google', 'string', 'email', 'max:255', new EmailCheck()],
             'provider' => ['required', 'string', 'in:google,apple,google-web'],
             'referral_id' => ['sometimes', 'nullable','string'],
             'id_token' => ['required_if:provider,google,apple', 'string'],

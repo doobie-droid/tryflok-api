@@ -5,6 +5,7 @@ namespace App\DTOs\Auth\Requests;
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
 use Illuminate\Support\Facades\Log;
+use App\Rules\EmailCheck;
 
 /**
  * @OA\Schema(
@@ -72,7 +73,7 @@ class RegisterDTO extends DTOAbstract implements DTOInterface
         return [
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'max:20', 'unique:users,username', 'regex:/^[A-Za-z0-9_]*$/'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', new EmailCheck()],
             'password' => ['required', 'string', 'confirmed'],
             'referral_id' => ['sometimes', 'nullable','string'],
             'firebase_token' => ['sometimes', 'nullable','string'],

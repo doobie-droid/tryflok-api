@@ -8,6 +8,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Traits\SendNoKycVerificationMail;
 
 class Payout implements ShouldQueue
 {
@@ -15,6 +17,7 @@ class Payout implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
+    use SendNoKycVerificationMail;
 
     public $user;
     /**
@@ -36,6 +39,14 @@ class Payout implements ShouldQueue
     {
         $total_benefactor = 0;
         $total_referral = 0;
+        if ($this->user->kyc_verified == 0) {
+            Log::error('' . $this->user->id . ' has not verified kyc account and so payout failed');
+            $message = "An attempt was made to generate your payouts but it failed because you have not verified your kyc. Payout will be generated you verify your kyc";
+            $subject = "Failed Payout";
+            $this->SendNoKycVerificationMail($this->user, $message, $subject);
+            return;
+        }
+
         $this->user->revenues()->where('added_to_payout', 0)->chunk(100000, function ($revenues) use (&$total_benefactor, &$total_referral) {
             foreach ($revenues as $revenue) {
                 $total_benefactor = bcadd($total_benefactor, $revenue->benefactor_share, 6);
