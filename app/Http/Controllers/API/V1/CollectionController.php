@@ -671,7 +671,7 @@ class CollectionController extends Controller
             'creators' => $listDigiverseDTO->creators,
             'max_price' => $listDigiverseDTO->max_price,
             'min_price' => $listDigiverseDTO->min_price,
-            'order_by' => $listDigiverseDTO->orderBy,
+            'order_by' => $listDigiverseDTO->order_by,
             'order_direction' => $listDigiverseDTO->orderDirection,
             'types' => $listDigiverseDTO->types,
             'digiverse' => $listDigiverseDTO->digiverse,
