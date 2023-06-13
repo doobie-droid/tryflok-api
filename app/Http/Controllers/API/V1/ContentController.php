@@ -610,15 +610,15 @@ class ContentController extends Controller
 
     public function publishIssue(Request $request, $id)
     {
-        $user = '';
+        $user_id = '';
         if (! is_null($request->user())) {
-            $user = $request->user();
+            $user_id = $request->user()->id;
         }
         $issueDTO = new publishIssueDTO(array_merge($request->all(), ['id' => $id]));
 
         $content = Content::where('id', $issueDTO->id)->first();
 
-        if ($content->user_id !== $user->id) {
+        if ($content->user_id !== $user_id) {
             return $this->respondBadRequest('You do not have permission to create an issue for this content');
         }
 
@@ -683,9 +683,9 @@ class ContentController extends Controller
 
     public function show(Request $request, $id)
     {
-        $user = '';
+        $user_id = '';
         if (! is_null($request->user())) {
-            $user = $request->user();
+            $user_id = $request->user()->id;
         }
 
         $content = Content::where('id', $id)->first();
@@ -694,8 +694,8 @@ class ContentController extends Controller
         }
 
         $content = Content::where('id', $id)
-            ->eagerLoadBaseRelations($user->id)
-            ->eagerLoadSingleContentRelations($user->id)
+            ->eagerLoadBaseRelations($user_id)
+            ->eagerLoadSingleContentRelations($user_id)
             ->first();
         return $this->respondWithSuccess('Content retrieved successfully', [
             'content' => new ContentResource($content),
@@ -744,9 +744,9 @@ class ContentController extends Controller
 
     public function getContentInsights(Request $request, $id)
     {
-        $user = '';
+        $user_id = '';
         if (! is_null($request->user())) {
-            $user = $request->user();
+            $user_id = $request->user()->id;
         }
 
         $content = Content::where('id', $id)->first();
