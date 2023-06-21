@@ -85,8 +85,8 @@ class SocialSignInDTO extends DTOAbstract implements DTOInterface
     protected function configureValidatorRules(): array
     {
         return [
-            'name' => ['required_if:provider,google', 'string', 'max:255'],
-            'email' => ['required_if:provider,google', 'string', 'email', 'max:255', new EmailCheck()],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', new EmailCheck()],
             'provider' => ['required', 'string', 'in:google,apple,google-web'],
             'referral_id' => ['sometimes', 'nullable','string'],
             'id_token' => ['required_if:provider,google,apple', 'string'],
