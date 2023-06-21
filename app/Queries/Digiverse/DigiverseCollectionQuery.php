@@ -4,7 +4,7 @@ namespace App\Queries\Digiverse;
 
 use App\Queries\QueryInterface;
 use App\DTOs\DTOInterface;
-use App\DTOs\Digiverse\Queries\DigiverseQueryDTO;
+use App\DTOs\Digiverses\Queries\DigiverseQueryDTO;
 use App\Models;
 use App\Enums;
 use Illuminate\Database\Eloquent\Builder;

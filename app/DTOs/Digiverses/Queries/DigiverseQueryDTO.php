@@ -1,6 +1,7 @@
 <?php
 
 namespace App\DTOs\Digiverses\Queries;
+
 use App\DTOs\DTOInterface;
 use App\DTOs\DTOAbstract;
 use App\Constants\Constants;
