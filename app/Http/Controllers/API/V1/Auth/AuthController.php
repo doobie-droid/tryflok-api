@@ -493,13 +493,13 @@ class AuthController extends Controller
     public function resetPassword(Request $request)
     {
         $resetPasswordDTO = new ResetPasswordDTO($request->all());
-        $user = ResetPasswordInteractor::execute($resetPasswordDTO);
+        $resetPasswordInteractor = ResetPasswordInteractor::execute($resetPasswordDTO);
         
-        if (! is_null($user))
+        if (! is_null($resetPasswordInteractor['user']))
         {        
             return $this->respondWithSuccess('Password reset successfully', [
                 'user' => new UserResourceWithSensitive($user),
-                'token' => $token,
+                'token' => $resetPasswordInteractor['token'],
             ]);
         } else {
             return $this->respondBadRequest('Token has expired');
