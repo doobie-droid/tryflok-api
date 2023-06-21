@@ -31,7 +31,7 @@ class DigiverseCollectionQuery implements QueryInterface {
 
     private static function filter_by_availability(Builder $builder, string $digiverse_user_id, string $user_id)
     {
-        if ($user_id !== $digiverse->user_id) {
+        if ($user_id !== $digiverse_user_id) {
             $builder = $builder->where('is_available', 1)->where('approved_by_admin', 1);
         }  
         return $builder;
