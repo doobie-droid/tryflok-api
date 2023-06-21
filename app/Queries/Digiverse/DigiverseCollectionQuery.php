@@ -19,7 +19,7 @@ class DigiverseCollectionQuery implements QueryInterface {
 
         $collections = Models\Collection::query();
 
-        $collections = self::filter_by_search_keywords($collections, $dto->keyword);
+        $collections = self::filter_by_keywords($collections, $dto->keyword);
         $collections = self::filter_by_tags($collections, $dto->tags);
         $collections = self::filter_by_creators($collections, $dto->creators);
         $collections = self::filter_by_types($collections, $dto->types);
