@@ -23,8 +23,8 @@ class DigiverseCollectionQuery implements QueryInterface {
         $collections = self::filter_by_tags($collections, $dto->tags);
         $collections = self::filter_by_creators($collections, $dto->creators);
         $collections = self::filter_by_types($collections, $dto->types);
-        $contents = self::filter_by_archived_at($collections);
-        $contents = self::filter_by_availability($collections, $dto->digiverse->user_id, $dto->user_id);
+        $collections = self::filter_by_archived_at($collections);
+        $collections = self::filter_by_availability($collections, $dto->digiverse->user_id, $dto->user_id);
 
         return $collections;
     }
