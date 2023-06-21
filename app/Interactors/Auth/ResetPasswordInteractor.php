@@ -38,6 +38,6 @@ class ResetPasswordInteractor implements InteractorInterface {
             }
         } 
                 
-        return $user;
+        return ['user' => $user, 'token' => $token];
     }
 }
